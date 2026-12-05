@@ -128,6 +128,9 @@ test_msrv_and_echoes() {
     expect_fail_cmd "is_multiple_of" "msrv: still fails inside tier when rust-version differs from active rustc" \
         env MK_NESTED=1 MK_LINT_PASSED=1 ./mk msrv
 
+    local active_rustc
+    active_rustc="$(rustc --version | awk '{print $2}')"
+    ACTIVE_RUSTC="$active_rustc" perl -pi -e 's/^rust-version = .*/rust-version = "$ENV{ACTIVE_RUSTC}"/' Cargo.toml
     expect_rc_and_output 78 "already verified by lint on rustc" \
         "msrv: skips inside tier when lint already passed on matching rustc" \
         env MK_NESTED=1 MK_LINT_PASSED=1 ./mk msrv
@@ -195,14 +198,15 @@ test_tiers_and_boundaries() {
     printf '\n%s\n' "$typo" >>docs/GATES.md
     expect_fail ci-fast "docs/config-only diff against base" "ci-fast skips Rust compilation gates on docs-only diff and catches docs typo"
 
-    local single_doc="$OUTSIDE/single-doc"
+    local single_doc="$OUTSIDE/single-doc" active_rustc
+    active_rustc="$(rustc --version | awk '{print $2}')"
     mkdir -p "$single_doc/src"
-    cat >"$single_doc/Cargo.toml" <<'EOF'
+    cat >"$single_doc/Cargo.toml" <<EOF
 [package]
 name = "single-doc"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.100.0"
+rust-version = "$active_rustc"
 license = "AGPL-3.0-or-later"
 
 [lints.clippy]
