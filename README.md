@@ -37,7 +37,7 @@ Re-run `scripts/adopt.sh` at any time to sync the standard runner (`mk`, `mk.ver
 
 | Task | Tier | Tool | Policy |
 |---|---|---|---|
-| `./mk check` | Inner loop | rustfmt, tombi, typos, clippy | Fast pre-test verification (<10s; supports `-p <crate>`) |
+| `./mk check` | Inner loop | rustfmt, tombi, typos, clippy | Fast pre-test verification (supports `-p <crate>`) |
 | `./mk check-changed` | Inner loop | rustfmt, tombi, typos, clippy | Same checks with `clippy` scoped to affected packages |
 | `./mk fix` | Inner loop | rustfmt, tombi, typos, clippy `--fix` | Deterministic auto-remediation |
 | `./mk test-fast` | Inner loop | cargo-nextest / cargo test | Unit + integration tests (no doctests; supports `-p <crate>`) |
@@ -97,7 +97,7 @@ When adopting `rusti-graben` in an existing codebase, **never weaken a gate glob
 - `./mk setup` requires `rustup`, [`cargo-binstall`](https://github.com/cargo-bins/cargo-binstall), and network access to install pinned binaries and the nightly toolchain from [`mk.versions`](./mk.versions).
 - `audit` and `outdated` query the RustSec advisory database and `crates.io` index over the network (`./mk ci-fast` omits `audit` for offline pre-push runs).
 - `miri` cannot spawn subprocesses or open sockets; restrict crates via `MIRI_PACKAGES` in [`mk.local`](./mk.local) or mark process-spawning integration tests `#[cfg_attr(miri, ignore = "...")]`.
-- `mutants` and `mutants-diff` require at least `MUTANTS_MIN_FREE_DISK_GB` (default `10` GB) free disk and `MUTANTS_MIN_FREE_MEM_PCT` (default `15%`) free memory; `LOCAL_OVERRIDES` cannot replace `mutants` or `mutants-diff` so the resource watchdog stays active.
+- `mutants` and `mutants-diff` require at least `MUTANTS_MIN_FREE_DISK_GB` (default `10` GB) free disk and `MUTANTS_MIN_FREE_MEM_PCT` (default `15%`) free memory; `LOCAL_OVERRIDES` cannot replace `mutants`, `mutants-diff`, or `mutants-affected` so the resource watchdog stays active.
 - `semver` runs only on `1.0.0+` library crates after an earlier `v*` git tag exists; `wasm` runs only when `wasm32` is declared outside comments in `rust-toolchain.toml` or `Cargo.toml`.
 
 ## Documentation & Community

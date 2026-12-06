@@ -93,7 +93,7 @@ print_help() {
 Usage: ./mk <task> [args...]
 
 Tiers:
-  check             Fast inner loop (<10s): fmt + tombi + typos + lint (supports -p <crate>)
+  check             Fast inner loop: fmt + tombi + typos + lint (supports -p <crate>)
   check-changed     Inner loop scoped to changed packages + reverse-dependents
   fix               Auto-fix formatting, TOML, typos, and clippy
   test-fast         Unit & integration tests (nextest / cargo test, no doctests; supports -p <crate>)
