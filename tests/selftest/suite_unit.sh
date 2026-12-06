@@ -74,12 +74,20 @@ test_budget_and_kv_helpers() {
         local allows_sample kv_file="$tmp/mk.local"
         allows_sample=$'[workspace.lints.clippy]\n# commented = "allow"\nfoo = "allow"\nbar = "warn"'
         unit_assert_eq "count_lint_allows ignores comments" "1" "$(count_lint_allows <<<"$allows_sample")"
+        allows_sample=$'[workspace.lints.clippy]\nfoo = \'allow\'\nbar =\t"allow"\nbaz = { level = "allow", priority = -1 }'
+        unit_assert_eq "count_lint_allows counts single-quoted and tab-aligned allows" "3" "$(count_lint_allows <<<"$allows_sample")"
         CI=1 mutants_compute_budget 1 8
         unit_assert_eq "budget in-place CI jobs" "1" "$_MK_M_JOBS"
         unit_assert_eq "budget in-place CI threads" "8" "$_MK_M_THREADS"
         CI="" MUTANTS_JOBS="" mutants_compute_budget 0 8
         unit_assert_eq "budget local jobs" "1" "$_MK_M_JOBS"
         unit_assert_eq "budget local threads" "4" "$_MK_M_THREADS"
+        # shellcheck disable=SC2329  # invoked indirectly via unit_assert_fails_with
+        _check_mutants_guard() { export "$1=$2"; "$3" 0 8; }
+        unit_assert_fails_with "budget rejects zero MUTANTS_JOBS" "MUTANTS_JOBS must be a positive integer" _check_mutants_guard MUTANTS_JOBS 0 mutants_compute_budget
+        unit_assert_fails_with "budget rejects non-numeric MUTANTS_JOBS" "MUTANTS_JOBS must be a positive integer" _check_mutants_guard MUTANTS_JOBS abc mutants_compute_budget
+        unit_assert_fails_with "validate_mutants_env rejects >100 mem pct" "MUTANTS_MIN_FREE_MEM_PCT must be an integer 0..=100" _check_mutants_guard MUTANTS_MIN_FREE_MEM_PCT 101 validate_mutants_env
+        unit_assert_fails_with "validate_mutants_env rejects negative disk gb" "MUTANTS_MIN_FREE_DISK_GB must be a non-negative integer" _check_mutants_guard MUTANTS_MIN_FREE_DISK_GB -1 validate_mutants_env
         printf 'COVERAGE_FAIL_UNDER_LINES="90"\n' >"$kv_file"
         upsert_kv_line "$kv_file" COVERAGE_FAIL_UNDER_LINES '"95"' "# header"
         unit_assert_contains "upsert replaces existing key" 'COVERAGE_FAIL_UNDER_LINES="95"' "$(cat "$kv_file")"

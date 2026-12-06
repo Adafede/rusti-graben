@@ -87,9 +87,10 @@ cmd_shell() {
     local f
     local -a scripts=()
     while IFS= read -r f; do
+        [ -f "$f" ] || continue
         case "$f" in
             *.sh) scripts+=("$f") ;;
-            *) if head -n1 "$f" 2>/dev/null | grep -Eq '^#!.*[/ ](bash|sh)\b'; then scripts+=("$f"); fi ;;
+            *) if head -n1 "$f" 2>/dev/null | grep -Eq '^#!.*[/ ](bash|sh)([[:space:]]|$)'; then scripts+=("$f"); fi ;;
         esac
     done < <(git ls-files)
     [ "${#scripts[@]}" -gt 0 ] || skip "no shell scripts"
@@ -97,7 +98,7 @@ cmd_shell() {
 }
 
 count_lint_allows() {
-    awk '/^\[(workspace\.)?lints\./{s=1;next} /^\[/{s=0} s && $0 !~ /^[[:space:]]*#/ && /= *"allow"/{c++} END{print c+0}'
+    awk '/^\[(workspace\.)?lints\./{s=1;next} /^\[/{s=0} s && $0 !~ /^[[:space:]]*#/ && /[[:space:]]*=[[:space:]]*["'\'']allow["'\'']/{c++} END{print c+0}'
 }
 
 ratchet_old_value() {

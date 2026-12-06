@@ -14,8 +14,8 @@ from typing import Any
 LIB_TARGET_KINDS = frozenset({"lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"})
 
 ROOT_TRIGGER_FILES = frozenset({
-    "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/mutants.toml",
-    "mk", "mk.versions", "mk.local",
+    "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "clippy.toml",
+    ".cargo/config.toml", ".cargo/mutants.toml", "mk", "mk.versions", "mk.local",
 })
 
 PACKAGE_TRIGGER_DIRS = frozenset({"src", "tests", "benches", "examples"})
@@ -66,14 +66,15 @@ def first_license(meta: dict[str, Any]) -> str:
 def has_stable_version(meta: dict[str, Any]) -> bool:
     """Return True if any workspace member version is 1.0.0 or higher."""
     return any(
-        not str(pkg.get("version", "")).startswith("0.")
+        bool(v) and not v.startswith("0.")
         for pkg in workspace_member_packages(meta)
+        for v in (str(pkg.get("version", "")),)
     )
 
 
 def has_publishable_package(meta: dict[str, Any]) -> bool:
-    """Return True if any workspace member does not set publish = false (publish is None)."""
-    return any(pkg.get("publish") is None for pkg in workspace_member_packages(meta))
+    """Return True if any workspace member allows publishing (publish != [])."""
+    return any(pkg.get("publish") != [] for pkg in workspace_member_packages(meta))
 
 
 def _pkg_dir(pkg: dict[str, Any]) -> str:

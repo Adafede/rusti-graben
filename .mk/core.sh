@@ -87,7 +87,7 @@ git_changed_files() {
     shift
     mb="$(git merge-base "$base" HEAD 2>/dev/null)" || return 1
     git diff --no-ext-diff --no-color --name-only "$mb" "$@"
-    git ls-files --others --exclude-standard "$@"
+    git ls-files --full-name --others --exclude-standard "$@"
 }
 
 write_rust_diff() {
