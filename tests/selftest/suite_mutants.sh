@@ -74,4 +74,8 @@ pub const fn exposed_masked_helper() -> usize {
     expect_json_expr "mutants-plan: full plan computes multi-shard matrix JSON" \
         'd["mode"]=="full" and d["mutants"]>=5 and d["shards"]>=3 and d["packages"]==["sample-bin","sample-lib"]' \
         "$(MUTANTS_TARGET_PER_SHARD=2 ./mk mutants-plan --mode full)"
+
+    append_lib 'pub fn broken( {'
+    expect_fail_cmd "failed to parse" "mutants-plan: fails loudly when cargo-mutants listing fails" \
+        ./mk mutants-plan --mode diff
 }
