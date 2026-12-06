@@ -91,7 +91,7 @@ test_adopt_crate_kinds() {
     printf 'fn main() {}\n#[test] fn ok() {}\n' >"$bin_repo/src/main.rs"
     (cd "$bin_repo" && cargo generate-lockfile --offline --quiet)
     check "adopt: binary-only crate: adopt succeeds" adopt 0 "$bin_repo"
-    check "adopt: binary-only crate: ./mk test skips doctests cleanly" bash -c 'cd "$1" && ./mk test' _ "$bin_repo"
+    check "adopt: binary-only crate: ./mk test skips doctests" bash -c 'cd "$1" && ./mk test' _ "$bin_repo"
 }
 
 run_adopt_suite() {

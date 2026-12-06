@@ -75,11 +75,11 @@ write_mk_local() { sed "/^# Ratchet:/,\$d" "$TEMPLATE_DIR/mk.local" >mk.local; }
 append_cargo_make_pin() { printf "LOCAL_CARGO_TOOLS=(cargo-make@%s)\n" "$CARGO_MAKE_VERSION" >>mk.local; }
 append_toml_block() { printf '\n%s\n' "$1" >>"$2"; }
 append_workspace_lint_inherit() { printf '\n[lints]\nworkspace = true\n' >>"$1"; }
-drop_deny_placeholder() {
+drop_deny_template_license() {
     sed -i.bak '/own license (scripts\/adopt.sh replaces it)/d' deny.toml
     rm -f deny.toml.bak
 }
-set_deny_placeholder() {
+set_deny_own_license() {
     sed -i.bak "s|^  \"[^\"]*\", *# this project's own license (scripts/adopt.sh replaces it)|  \"$1\",  # this project's own license|" deny.toml
     rm -f deny.toml.bak
 }
@@ -159,9 +159,9 @@ configure_deny_license() {
     if grep -q "own license (scripts/adopt.sh replaces it)" "$deny_src" 2>/dev/null; then
         if [ -z "$own" ] || [[ "$own" == *" "* ]] ||
             grep -v 'own license (scripts/adopt.sh replaces it)' "$deny_src" | grep -qF "\"$own\""; then
-            act "drop the template's own-license entry" drop_deny_placeholder
+            act "drop the template's own-license entry" drop_deny_template_license
         else
-            act "allow $own (this project's license)" set_deny_placeholder "$own"
+            act "allow $own (this project's license)" set_deny_own_license "$own"
         fi
     fi
 }

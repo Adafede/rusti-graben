@@ -1,6 +1,6 @@
 ## Summary
 
-- 
+-
 
 ## Definition of Done
 
