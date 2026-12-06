@@ -149,7 +149,15 @@ test_ratchet_and_adopt_cli() {
     [ ! -e "$adopt_dir/mk" ] || { printf 'FAIL [adopt dry-run wrote mk]\n' >&2; return 1; }
     DRY_RUN=0 "$root/scripts/adopt.sh" "$adopt_dir" >/dev/null
     unit_assert_contains "adopt second run is no-op" "0 change(s)" "$(DRY_RUN=0 "$root/scripts/adopt.sh" "$adopt_dir")"
-    (cd "$adopt_dir" && git init -q && git add -A && git commit -qm base && git tag base)
+    (
+        cd "$adopt_dir"
+        git init -q
+        git add -A
+        GIT_AUTHOR_NAME=selftest GIT_AUTHOR_EMAIL=selftest@invalid \
+            GIT_COMMITTER_NAME=selftest GIT_COMMITTER_EMAIL=selftest@invalid \
+            git -c commit.gpgsign=false commit -qm base
+        git tag base
+    )
     unit_assert_eq "mutants-plan diff clean" '{"mode":"diff","mutants":0,"shards":0,"packages":[]}' \
         "$(unit_run_in_dir "$adopt_dir" env NO_COLOR=1 MK_BASE=base ./mk mutants-plan --mode diff)"
     printf '\n// comment only\n' >>"$adopt_dir/src/lib.rs"
@@ -160,14 +168,23 @@ test_ratchet_and_adopt_cli() {
         unit_run_in_dir "$adopt_dir" env NO_COLOR=1 MK_BASE=base ./mk mutants-plan --mode diff
 }
 
-run_unit_suite() {
-    local root="${SRC:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}" tmp rc=0
-    tmp="$(mktemp -d)"
-    test_spec_and_alias_helpers "$root" && test_budget_and_kv_helpers "$root" "$tmp" && \
-        test_cli_surface "$root" && test_mutants_plan_cli "$root" && \
-        test_ratchet_and_adopt_cli "$root" "$tmp" || rc=$?
-    rm -rf "$tmp"
-    return "$rc"
+_UNIT_SUITE_SCRIPT="${BASH_SOURCE[0]}"
+_UNIT_TMP=""
+
+_run_unit_suite_body() {
+    local root="${SRC:-$(cd "$(dirname "$_UNIT_SUITE_SCRIPT")/../.." && pwd)}"
+    _UNIT_TMP="$(mktemp -d)"
+    trap 'rm -rf "$_UNIT_TMP"' EXIT
+    test_spec_and_alias_helpers "$root"
+    test_budget_and_kv_helpers "$root" "$_UNIT_TMP"
+    test_cli_surface "$root"
+    test_mutants_plan_cli "$root"
+    test_ratchet_and_adopt_cli "$root" "$_UNIT_TMP"
 }
 
-if [ "${BASH_SOURCE[0]:-}" = "$0" ]; then run_unit_suite; fi
+run_unit_suite() {
+    local root="${SRC:-$(cd "$(dirname "$_UNIT_SUITE_SCRIPT")/../.." && pwd)}"
+    SRC="$root" bash "$_UNIT_SUITE_SCRIPT"
+}
+
+if [ "${BASH_SOURCE[0]:-}" = "$0" ]; then _run_unit_suite_body; fi
