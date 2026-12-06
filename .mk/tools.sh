@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Layer 1: Pinned tool resolution, MK_TOOLS_DIR PATH isolation, $CARGO_HOME/bin
-# cache seeding, unified tarball/binstall installers, and setup/tools commands.
+# cache seeding, unified tarball/binstall installers, cargo_make bridge, and setup/tools commands.
 
 # A pinned tool is `crate@version`, or `crate@version:binary` when the binary has
 # another name (`dioxus-cli@0.7.10:dx`). Tools are named `crate` or `crate:binary`.
@@ -173,6 +173,18 @@ install_system_packages() {
     else
         echo "note: this repository needs the system packages: ${LOCAL_SYSTEM_PACKAGES[*]}"
     fi
+}
+
+cargo_make() {
+    if declare -F "task_$1" >/dev/null; then
+        local task="task_$1"
+        shift
+        "$task" "$@"
+        return
+    fi
+    [ -f Makefile.toml ] || die "no Makefile.toml or task_$1 function for local task '$1'"
+    need cargo-make
+    cargo make --no-workspace "$@"
 }
 
 # shellcheck disable=SC2154  # reads mk.versions/mk.local setup pins
