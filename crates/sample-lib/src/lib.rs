@@ -1,7 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
-/// Adds two standard integers together cleanly.
+/// Adds two `usize` values and returns their sum.
 ///
 /// # Examples
 ///

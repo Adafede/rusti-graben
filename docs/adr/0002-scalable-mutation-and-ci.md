@@ -49,5 +49,5 @@ Measured on `lotus-explore-rs` before finalizing the `MUTANTS_INCREMENTAL` defau
 
 ## Consequences
 
-- Local iteration and CI workflows share the exact same `./mk` entrypoint with dramatically lower wall-clock latency and redundant builds.
+- Local iteration and CI workflows share the exact same `./mk` entrypoint with lower wall-clock latency and redundant builds.
 - Repositories with strict lints such as `dead_code = "deny"` gain true mutation test coverage instead of silently classifying deleted-call mutants as `Unviable`.

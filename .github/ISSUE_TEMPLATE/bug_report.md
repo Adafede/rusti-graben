@@ -15,7 +15,7 @@ Describe the unexpected behavior clearly.
 
 ## Observed vs. Expected Output
 
-Paste the relevant error output and state what you expected to happen.
+Paste the relevant error output and state the expected behavior.
 
 ## Environment
 

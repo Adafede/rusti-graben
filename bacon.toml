@@ -1,5 +1,5 @@
 #:tombi schema.strict = false
-# bacon configuration for continuous agent/developer feedback (`./mk watch`).
+# bacon configuration for continuous developer feedback (`./mk watch`).
 
 default_job = "check"
 env.CARGO_TERM_COLOR = "always"

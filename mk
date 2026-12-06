@@ -20,10 +20,10 @@ export _MK_BASE_PATH="${_MK_BASE_PATH:-$PATH}"
 . ./mk.versions
 
 # Repository-specific settings (see the template's mk.local for every key).
-LOCAL_CI_GATES=()       # cargo-make tasks added to ./mk ci
-LOCAL_NIGHTLY_GATES=()  # cargo-make tasks added to ./mk ci-nightly
-LOCAL_OVERRIDES=()      # standard gates this repository runs as its own cargo-make task
-LOCAL_SETUP=()          # cargo-make tasks ./mk setup runs in every tier (installs mk cannot pin)
+LOCAL_CI_GATES=()       # task_<name>() or cargo-make tasks added to ./mk ci
+LOCAL_NIGHTLY_GATES=()  # task_<name>() or cargo-make tasks added to ./mk ci-nightly
+LOCAL_OVERRIDES=()      # standard gates this repository runs as its own task
+LOCAL_SETUP=()          # task_<name>() or cargo-make tasks ./mk setup runs in every tier (installs mk cannot pin)
 LOCAL_CARGO_TOOLS=()    # extra crate@version tools, installed and version-checked
 LOCAL_SYSTEM_PACKAGES=() # apt packages ./mk setup installs on CI (Linux runners)
 MIRI_PACKAGES=()        # crates miri tests (default: the whole workspace)

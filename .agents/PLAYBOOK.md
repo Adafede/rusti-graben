@@ -4,12 +4,12 @@ Dense operational reference for coding agents working inside the `rusti-graben` 
 
 ## Cheapest-First Verification Ladder
 
-Run the cheapest check that proves your change before running full suites:
+Run the cheapest check that proves the change before running full suites:
 
 1. **Edit loop**: `./mk check -p <crate>` / `./mk check-changed` (`fmt`, `tombi`, `typos`, `lint`), then `./mk test-fast -p <crate> -E 'test(<name>)'` / `./mk test-changed`.
 2. **Mutant-killing loop**: `./mk mutants-diff -f <file>`, then iterate with `./mk mutants-diff --iterate` until every mutant is caught.
 3. **Pre-push**: `./mk ci-fast` — local pre-push gate (omits `mutants-diff` and network `audit`; change-aware).
-4. **Final sign-off (run once)**: `./mk ci` — full blocking PR gate suite including full non-iterated `mutants-diff` (`msrv` skips cleanly inside tiers when `lint` already passed on matching `rustc`).
+4. **Final sign-off (run once)**: `./mk ci` — full blocking PR gate suite including full non-iterated `mutants-diff` (`msrv` skips inside tiers when `lint` already passed on matching `rustc`).
 5. `./mk selftest` — mandatory whenever editing `mk`, `.mk/*`, `mk.versions`, `mk.local`, `scripts/adopt.sh`, `tests/gate_selftest.sh`, or `tests/selftest/*`.
 
 Always set `NO_COLOR=1` (or `CI=1`) when reading output programmatically.
@@ -30,7 +30,7 @@ Always set `NO_COLOR=1` (or `CI=1`) when reading output programmatically.
 - **Compiled Markdown**: `crates/sample-lib/README.md` is embedded via `#![doc = include_str!("../README.md")]` in `crates/sample-lib/src/lib.rs`. Backticks, broken intra-doc links, and Rust fenced blocks are compiled by `./mk doc` and `./mk test`. Keep example anchor `/// Adds two` intact unless updating `tests/selftest/suite_tools_ci.sh`.
 - **TOML inline comments**: `tombi format --check` requires two spaces before inline `#` comments (`"MIT",  # comment`).
 - **Git-history symbol tracking**: `cargo refquiem` scans commits and flags backticked deleted or signature-changed Rust items across comments and Markdown. Update mentions or document `<!-- refquiem: allow(name) -->` / `// refquiem: allow(name)` in `docs/DEBT.md` (unused markers also fail).
-- **Bounded mutation runner**: `LOCAL_OVERRIDES` cannot override `mutants` or `mutants-diff`. `run_mutants` requires free disk (`MUTANTS_MIN_FREE_DISK_GB=10`) and free memory (`MUTANTS_MIN_FREE_MEM_PCT=15`).
+- **Bounded mutation runner**: `LOCAL_OVERRIDES` cannot override `mutants`, `mutants-diff`, or `mutants-affected`. `run_mutants` requires free disk (`MUTANTS_MIN_FREE_DISK_GB=10`) and free memory (`MUTANTS_MIN_FREE_MEM_PCT=15`).
 - **Miri temp-path stubs**: `cargo-miri` caches the build CWD inside test runner stubs under `target/miri`. In `tests/selftest/suite_nightly.sh`, run `miri` with an isolated `CARGO_TARGET_DIR="$WORK/target-miri"` so deleted `mktemp` directories never break subsequent selftest runs.
 - **Host `CARGO_HOME` contention**: If concurrent jobs share `~/.cargo/bin` and overwrite pinned binaries (such as `tombi`), use an isolated `CARGO_HOME` populated with `./mk setup ci` instead of mutating shared globals.
 - **Line-ending & sed portability**: `scripts/adopt.sh` runs on macOS BSD `sed` and Bash (`-i.bak` followed by `rm -f *.bak`, newline-checked `.gitignore` appends). Test shell edits with `./mk shell` (`shellcheck --severity=style`).
