@@ -144,6 +144,12 @@ test_ratchet_and_adopt_cli() {
     (cd "$adopt_dir" && git init -q && git add -A && git commit -qm base && git tag base)
     unit_assert_eq "mutants-plan diff clean" '{"mode":"diff","mutants":0,"shards":0,"packages":[]}' \
         "$(unit_run_in_dir "$adopt_dir" env NO_COLOR=1 MK_BASE=base ./mk mutants-plan --mode diff)"
+    printf '\n// comment only\n' >>"$adopt_dir/src/lib.rs"
+    unit_assert_eq "mutants-plan diff comment-only" '{"mode":"diff","mutants":0,"shards":0,"packages":["adopt-scratch"]}' \
+        "$(unit_run_in_dir "$adopt_dir" env NO_COLOR=1 MK_BASE=base ./mk mutants-plan --mode diff)"
+    printf '\npub fn broken( {\n' >>"$adopt_dir/src/lib.rs"
+    unit_assert_fails_with "mutants-plan fails on parse error" "failed to parse" \
+        unit_run_in_dir "$adopt_dir" env NO_COLOR=1 MK_BASE=base ./mk mutants-plan --mode diff
 }
 
 run_unit_suite() {

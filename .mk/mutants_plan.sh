@@ -86,7 +86,7 @@ mutants_plan_parse_args() {
     esac
 }
 
-mutants_plan_emit_nonzero() {
+mutants_plan_emit() {
     local mode="$1" mutants="$2"
     shift 2
     local target max_shards shards
@@ -120,7 +120,8 @@ cmd_mutants_plan() {
         if [ ! -s "$_MK_DIFF_TMP" ]; then meta_py plan-json "$mode" 0 0; return 0; fi
         list_cmd+=(--in-diff "$_MK_DIFF_TMP")
     fi
-    local mutants
-    mutants="$(awk 'NF{c++} END{print c+0}' <<<"$("${list_cmd[@]}")")"
-    mutants_plan_emit_nonzero "$mode" "$mutants" "${scoped[@]}"
+    local list_out mutants
+    list_out="$("${list_cmd[@]}")"
+    mutants="$(awk 'NF{c++} END{print c+0}' <<<"$list_out")"
+    mutants_plan_emit "$mode" "$mutants" "${scoped[@]}"
 }
