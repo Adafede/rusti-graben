@@ -56,12 +56,12 @@ Each file and module owns one cohesive responsibility:
 | Layer 0 | `.mk/meta.py` | Pure `cargo metadata` parsing, workspace reverse-dependency graph traversal, shard math, and compact JSON plan formatting. |
 | Layer 0 | `.mk/catalog.sh` | Declarative gate registry, tier lists, alias normalization, descriptions, failure hints, and CLI help/list formatting. |
 | Layer 0 | `.mk/core.sh` | Foundational `die`/`skip` exits, git diff helpers, docs-only diff classifier, config key upserts, and `.mk/meta.py` runner (`meta_py`). |
-| Layer 1 | `.mk/tools.sh` | Version spec parsing, `MK_TOOLS_DIR` `PATH` isolation, `$CARGO_HOME/bin` seeding, unified tarball/binstall installers, `setup`, and `tools`. |
+| Layer 1 | `.mk/tools.sh` | Version spec parsing, `MK_TOOLS_DIR` `PATH` isolation, `$CARGO_HOME/bin` seeding, unified tarball/binstall installers, `cargo_make` task bridge, `setup`, and `tools`. |
 | Layer 2 | `.mk/mutants.sh` | Resource starvation probes, flag/config inspection, CPU/thread budgeting, atomic lockdir, process-group watchdog, and `run_mutants`. |
 | Layer 2 | `.mk/mutants_plan.sh` | Mutation scope filtering, `mutants-diff`, `mutants-affected`, and `mutants-plan` JSON output. |
 | Layer 3 | `.mk/gates.sh` | Single-purpose command handlers for inner-loop, hygiene, security, supply-chain, and ratchet gates. |
 | Layer 3 | `.mk/nightly.sh` | Nightly coverage/powerset/miri/outdated handlers, release dry-run, template selftest, and fallback dispatch. |
-| Layer 3 | `.mk/tier.sh` | `cargo-make` bridge, `LOCAL_OVERRIDES` safety guard/dispatch, tier loop runner, and nightly idle-run short-circuiting. |
+| Layer 3 | `.mk/tier.sh` | `LOCAL_OVERRIDES` safety guard/dispatch, tier loop runner, and nightly idle-run short-circuiting. |
 | Layer 4 | `mk` | Thin entrypoint sourcing config and `.mk/` modules, normalizing aliases, checking overrides, and dispatching commands. |
 | Layer 4 | `mk.versions` | Single source of truth for pinned nightly toolchain, `cargo-binstall` crate versions, `tombi`, and `shellcheck`. |
 | Layer 4 | `mk.local` | Repository-specific gate additions, overrides, extra tools, package scopes, and monotonic ratchets. |

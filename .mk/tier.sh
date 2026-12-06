@@ -1,17 +1,5 @@
 # shellcheck shell=bash
-# Layer 3: Tier orchestrator, local cargo-make bridge, and LOCAL_OVERRIDES guard/dispatch.
-
-cargo_make() {
-    if declare -F "task_$1" >/dev/null; then
-        local task="task_$1"
-        shift
-        "$task" "$@"
-        return
-    fi
-    [ -f Makefile.toml ] || die "no Makefile.toml or task_$1 function for local task '$1'"
-    need cargo-make
-    cargo make --no-workspace "$@"
-}
+# Layer 3: Tier orchestrator and LOCAL_OVERRIDES guard/dispatch.
 
 # A standard gate this repository implements itself: `gate` or `gate=task`.
 # shellcheck disable=SC2154  # LOCAL_OVERRIDES from mk/mk.local
