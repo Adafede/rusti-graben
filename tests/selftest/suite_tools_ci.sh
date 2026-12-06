@@ -185,9 +185,9 @@ test_semver_wasm_ratchet() {
     MK_BASE=HEAD expect_fail ratchet "went up" "echoes ratchet raised"
     printf 'ECHOES_MAX_APPROXIMATE=5\n' >>mk.local
     expect_fail ratchet "went up" "echoes ratchet raised above implicit 0 baseline"
-    perl -pi -e 's/^redundant_pub_crate = "allow"/# placeholder = "allow"\nredundant_pub_crate = "allow"/' Cargo.toml
+    perl -pi -e 's/^redundant_pub_crate = "allow"/# commented_lint = "allow"\nredundant_pub_crate = "allow"/' Cargo.toml
     git commit -qam "chore: add commented allow"
-    perl -pi -e 's/^# placeholder = "allow"/missing_docs = "allow"/' Cargo.toml
+    perl -pi -e 's/^# commented_lint = "allow"/missing_docs = "allow"/' Cargo.toml
     MK_BASE=HEAD expect_fail ratchet "lint allow count went up" "commented allow replaced by active lint allow"
 }
 
