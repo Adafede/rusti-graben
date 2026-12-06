@@ -10,6 +10,7 @@ import random
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".mk"))
 import meta as mk_meta  # noqa: E402
@@ -113,6 +114,15 @@ class TestMetadataQueries(unittest.TestCase):
                 ws = {"workspace_members": [pkg["id"]], "packages": [pkg]}
                 self.assertTrue(mk_meta.has_lib_target(ws), f"expected {kind} to count as lib")
 
+    def test_version_and_publish_edge_cases(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            empty_ver = _make_pkg(root, ".", "empty-ver", version="")
+            custom_pub = _make_pkg(root, ".", "custom-pub", version="0.1.0", publish=["internal"])
+            ws_empty = {"workspace_members": [empty_ver["id"]], "packages": [empty_ver]}
+            ws_pub = {"workspace_members": [custom_pub["id"]], "packages": [custom_pub]}
+            self.assertFalse(mk_meta.has_stable_version(ws_empty))
+            self.assertTrue(mk_meta.has_publishable_package(ws_pub))
+
 
 class TestPackageGraphScoping(unittest.TestCase):
     def test_changed_packages_nested_longest_prefix(self) -> None:
@@ -149,12 +159,20 @@ class TestPackageGraphScoping(unittest.TestCase):
     def test_affected_triggers_and_ignores(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             ws = _sample_workspace(root)
-            for trigger in ("Cargo.toml", "mk", ".mk/core.sh", "mk.local"):
+            for trigger in (
+                "Cargo.toml",
+                "mk",
+                ".mk/core.sh",
+                "mk.local",
+                "clippy.toml",
+                ".cargo/config.toml",
+            ):
                 self.assertEqual(
                     mk_meta.affected_packages(ws, root, root, [trigger]),
                     ["cli-x", "core-x", "mid-x"],
                     f"root trigger {trigger} must affect whole workspace",
                 )
+            self.assertEqual(mk_meta.affected_packages(ws, root, root, []), [])
             self.assertEqual(
                 mk_meta.affected_packages(ws, root, root, ["crates/core/docs/notes.md"]),
                 [],
@@ -162,6 +180,26 @@ class TestPackageGraphScoping(unittest.TestCase):
             self.assertEqual(
                 mk_meta.affected_packages(ws, root, root, ["crates/core/README.md"]),
                 ["cli-x", "core-x", "mid-x"],
+            )
+
+    def test_changed_outside_packages_and_pathless_workspace_dep(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            ws = _sample_workspace(root)
+            self.assertEqual(mk_meta.changed_rust_packages(ws, root, ["scripts/other.rs"]), [])
+
+            base_pkg = _make_pkg(root, "crates/base", "base-x")
+            user_pkg = _make_pkg(root, "crates/user", "user-x")
+            user_pkg["dependencies"] = [
+                {"name": "base-x", "path": None, "source": None},
+                {"name": "serde", "path": None, "source": "registry"},
+            ]
+            ws_pathless = {
+                "workspace_members": [base_pkg["id"], user_pkg["id"]],
+                "packages": [base_pkg, user_pkg],
+            }
+            self.assertEqual(
+                mk_meta.affected_packages(ws_pathless, root, root, ["crates/base/src/lib.rs"]),
+                ["base-x", "user-x"],
             )
 
     def test_seeded_dag_closure_property(self) -> None:
@@ -218,6 +256,76 @@ class TestShardPlanner(unittest.TestCase):
                 rc = mk_meta.main(args)
             self.assertEqual(rc, 1)
             self.assertIn("ERROR:", stderr.getvalue())
+
+
+class TestCliDispatch(unittest.TestCase):
+    def _run_main(
+        self,
+        args: list[str],
+        ws: dict[str, object] | None = None,
+        stdin_text: str = "",
+    ) -> tuple[int, str, str]:
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with (
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(stderr),
+            mock.patch.object(sys, "stdin", io.StringIO(stdin_text)),
+        ):
+            if ws is None:
+                rc = mk_meta.main(args)
+            else:
+                with mock.patch.object(mk_meta, "_load_cargo_metadata", return_value=ws):
+                    rc = mk_meta.main(args)
+        return rc, stdout.getvalue(), stderr.getvalue()
+
+    def test_main_metadata_and_graph_subcommands(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            ws = _sample_workspace(root)
+            rc, out, _ = self._run_main(["packages"], ws)
+            self.assertEqual((rc, out.splitlines()), (0, ["cli-x", "core-x", "mid-x"]))
+
+            rc, out, _ = self._run_main(["manifests", "--locked"], ws)
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(out.splitlines()), 3)
+
+            rc, _, _ = self._run_main(["has-lib"], ws)
+            self.assertEqual(rc, 0)
+            rc, out, _ = self._run_main(["msrv"], ws)
+            self.assertEqual((rc, out.strip()), (0, "1.100.0"))
+            rc, out, _ = self._run_main(["license"], ws)
+            self.assertEqual((rc, out.strip()), (0, "Apache-2.0"))
+            rc, _, _ = self._run_main(["has-stable-version"], ws)
+            self.assertEqual(rc, 0)
+            rc, _, _ = self._run_main(["has-publishable"], ws)
+            self.assertEqual(rc, 0)
+
+            rc, out, _ = self._run_main(["changed", root], ws, "crates/core/src/lib.rs\n")
+            self.assertEqual((rc, out.splitlines()), (0, ["core-x"]))
+            rc, out, _ = self._run_main(["affected", root, root], ws, "crates/core/src/lib.rs\n")
+            self.assertEqual((rc, out.splitlines()), (0, ["cli-x", "core-x", "mid-x"]))
+
+            bin_only = _make_pkg(root, ".", "b", version="0.1.0", kinds=["bin"], rust_version=None, license_id=None, publish=[])
+            ws_bin = {"workspace_members": [bin_only["id"]], "packages": [bin_only]}
+            self.assertEqual(self._run_main(["has-lib"], ws_bin)[0], 1)
+            self.assertEqual(self._run_main(["msrv"], ws_bin)[:2], (0, ""))
+            self.assertEqual(self._run_main(["has-stable-version"], ws_bin)[0], 1)
+            self.assertEqual(self._run_main(["has-publishable"], ws_bin)[0], 1)
+
+    def test_main_plan_and_error_paths(self) -> None:
+        rc, out, _ = self._run_main(["plan-json", "diff", "2", "1", "sample-lib"])
+        self.assertEqual((rc, out.strip()), (0, '{"mode":"diff","mutants":2,"shards":1,"packages":["sample-lib"]}'))
+
+        rc, out, _ = self._run_main(["shards", "5", "2", "4"])
+        self.assertEqual((rc, out.strip()), (0, "3"))
+
+        rc, _, err = self._run_main([])
+        self.assertEqual(rc, 1)
+        self.assertIn("usage:", err)
+
+        rc, _, err = self._run_main(["unknown-cmd"], {"workspace_members": [], "packages": []})
+        self.assertEqual(rc, 1)
+        self.assertIn("unknown or malformed subcommand", err)
 
 
 if __name__ == "__main__":
