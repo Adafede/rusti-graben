@@ -158,7 +158,7 @@ configure_deny_license() {
     [ -e "$deny_src" ] || deny_src="$TEMPLATE_DIR/deny.toml"
     if grep -q "own license (scripts/adopt.sh replaces it)" "$deny_src" 2>/dev/null; then
         if [ -z "$own" ] || [[ "$own" == *" "* ]] ||
-            grep -v 'own license (scripts/adopt.sh replaces it)' "$deny_src" | grep -qF "\"$own\""; then
+            grep -qF "\"$own\"" < <(grep -v 'own license (scripts/adopt.sh replaces it)' "$deny_src"); then
             act "drop the template's own-license entry" drop_deny_template_license
         else
             act "allow $own (this project's license)" set_deny_own_license "$own"
