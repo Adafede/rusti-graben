@@ -189,7 +189,7 @@ cargo_make() {
 
 # shellcheck disable=SC2154  # reads mk.versions/mk.local setup pins
 cmd_setup() {
-    local tier="${1:-all}" t v
+    local tier="${1:-all}" t v msrvs
     if [ "$tier" = nightly ] && idle_scheduled_nightly; then
         echo "note: no commits in the last 24h on scheduled run; installing only audit and outdated"
         install_cargo_tools "$(spec_of cargo-audit)" "$(spec_of cargo-outdated)"
@@ -199,10 +199,8 @@ cmd_setup() {
     install_cargo_tools ${LOCAL_CARGO_TOOLS[@]+"${LOCAL_CARGO_TOOLS[@]}"}
     for t in ${LOCAL_SETUP[@]+"${LOCAL_SETUP[@]}"}; do cargo_make "$t"; done
     rustup toolchain install # from rust-toolchain.toml
-    v="$(msrv)"
-    if [ -n "$v" ]; then
-        rustup toolchain install "$v" --profile minimal
-    fi
+    msrvs="$(meta_py msrv | cut -d' ' -f1)"
+    for v in $msrvs; do rustup toolchain install "$v" --profile minimal; done
     install_tombi
     install_shellcheck
     install_cargo_tools "${CARGO_TOOLS_CI[@]}"

@@ -255,6 +255,30 @@ test_diff_scope() {
     unit_assert_fails_with "ratchet rejects swapping one lint allow for another" "[lints.clippy] unwrap_used" unit_mk "$repo" ratchet
 }
 
+test_release_and_msrv_scope() {
+    local root="$1" repo="$2/release" t calls
+    unit_make_repo "$root" "$repo"
+    for t in v1.0.0-rc.1 v1.0.0 vendor-1; do git -C "$repo" tag "$t"; done
+    sed -i.bak 's/^version = .*/version = "0.3.0"/; s/^rust-version = .*/rust-version = "1.90"/' "$repo/crates/two/Cargo.toml"
+    rm "$repo/crates/two/Cargo.toml.bak"
+    (cd "$repo" && cargo update --workspace --offline --quiet)
+    unit_commit "$repo" "feat: change two"
+    calls="$(
+        load_mk_modules "$root"
+        cd "$repo"
+        export ROOT_DIR="$repo"
+        need() { :; }
+        rustup() { :; }
+        cargo() { if [ "$1" = metadata ]; then command cargo "$@"; else echo "cargo $*"; fi; }
+        cmd_semver
+        cmd_msrv
+    )"
+    unit_assert_eq "semver compares stable libraries with the last release; msrv checks each declared version" \
+"cargo semver-checks --package=one --all-features --baseline-rev v1.0.0
+cargo +1.85 check --package=one --all-targets --all-features --locked
+cargo +1.90 check --package=two --all-targets --all-features --locked" "$calls"
+}
+
 _UNIT_SUITE_SCRIPT="${BASH_SOURCE[0]}"
 _UNIT_TMP=""
 
@@ -269,6 +293,7 @@ _run_unit_suite_body() {
     test_ratchet_and_adopt_cli "$root" "$_UNIT_TMP"
     test_failures_are_not_passes "$root" "$_UNIT_TMP"
     test_diff_scope "$root" "$_UNIT_TMP"
+    test_release_and_msrv_scope "$root" "$_UNIT_TMP"
 }
 
 run_unit_suite() {

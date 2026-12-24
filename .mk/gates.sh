@@ -215,16 +215,22 @@ cmd_deny() { need cargo-deny; cargo deny --all-features --locked check; }
 cmd_audit() { need cargo-audit; cargo audit --deny warnings; }
 cmd_machete() { need cargo-machete; cargo machete; }
 
+# Checks each crate on the rust-version it declares.
 cmd_msrv() {
-    local v active_rustc
-    v="$(msrv)"
-    [ -n "$v" ] || die "set rust-version in Cargo.toml"
+    local msrvs v names active_rustc=""
+    local -a pkgs
+    msrvs="$(meta_py msrv --locked)"
+    [ -n "$msrvs" ] || die "set rust-version in Cargo.toml"
     if [ "${MK_NESTED:-0}" = 1 ] && [ "${MK_LINT_PASSED:-0}" = 1 ]; then
         active_rustc="$(rustc --version 2>/dev/null | awk '{print $2}')"
-        [ "$v" != "$active_rustc" ] || skip "already verified by lint on rustc $v"
+        [ "${msrvs%% *}" != "$active_rustc" ] || [[ "$msrvs" == *$'\n'* ]] || skip "already verified by lint on rustc $active_rustc"
     fi
-    rustup run "$v" true 2>/dev/null || die "MSRV toolchain $v is not installed; run ./mk setup"
-    cargo "+$v" check --workspace --all-targets --all-features --locked
+    while read -r v names; do
+        if [ "$v" = "$active_rustc" ]; then continue; fi
+        rustup run "$v" true 2>/dev/null || die "MSRV toolchain $v is not installed; run ./mk setup"
+        read -ra pkgs <<<"$names"
+        cargo "+$v" check "${pkgs[@]/#/--package=}" --all-targets --all-features --locked
+    done <<<"$msrvs"
 }
 
 echoes_metric() {
@@ -292,12 +298,15 @@ cmd_refquiem() {
 
 cmd_semver() {
     need cargo-semver-checks
-    meta_py has-lib --locked || skip "no library target"
-    meta_py has-stable-version --locked || skip "every crate is pre-1.0 (in development), so breaking changes are allowed"
-    local base
-    base="$(git tag --merged HEAD --no-contains HEAD --list 'v*' --sort=-v:refname | head -1)"
+    local base names p
+    local -a pkgs=()
+    names="$(meta_py stable-libs --locked)"
+    while IFS= read -r p; do [ -n "$p" ] && pkgs+=("$p"); done <<<"$names"
+    [ "${#pkgs[@]}" -gt 0 ] || skip "no library crate at 1.0.0 or later; pre-1.0 crates are in development, so breaking changes are allowed"
+    # Without the suffix setting git sorts v1.0.0-rc.1 after v1.0.0.
+    base="$(git -c versionsort.suffix=- tag --merged HEAD --no-contains HEAD --list 'v[0-9]*' --sort=-v:refname | head -1)"
     [ -n "$base" ] || skip "no earlier v* release tag to compare against"
-    cargo semver-checks --workspace --all-features --baseline-rev "$base"
+    cargo semver-checks "${pkgs[@]/#/--package=}" --all-features --baseline-rev "$base"
 }
 
 cmd_wasm() {

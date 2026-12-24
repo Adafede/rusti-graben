@@ -60,15 +60,6 @@ has_wasm() {
     grep -Eq '^[^#]*wasm32' rust-toolchain.toml Cargo.toml 2>/dev/null
 }
 
-msrv() {
-    local v
-    v="$(sed -n 's/^rust-version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -1)"
-    if [ -z "$v" ] && command -v python3 >/dev/null; then
-        v="$(meta_py msrv 2>/dev/null || true)"
-    fi
-    printf '%s\n' "$v"
-}
-
 # Branch this work merges into: MK_BASE, the PR base on CI, origin/HEAD, origin/main, origin/master.
 # The first two are named explicitly, so they are used unchecked: git fails on one that does not exist.
 base_ref() {
