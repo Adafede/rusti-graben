@@ -279,6 +279,25 @@ cargo +1.85 check --package=one --all-targets --all-features --locked
 cargo +1.90 check --package=two --all-targets --all-features --locked" "$calls"
 }
 
+test_nightly_base() {
+    local root="$1" repo="$2/nightly" base_cmd
+    # shellcheck disable=SC2016  # matches the workflow's literal $(
+    base_cmd="$(sed -n 's/^ *base="$(\(git rev-list .*\) 2>.*/\1/p' "$root/.github/workflows/nightly.yml")"
+    mkdir "$repo"
+    git -C "$repo" init -q
+    # shellcheck disable=SC2329  # invoked in the subshell below
+    dated() { GIT_COMMITTER_DATE="@$(($(date +%s) - $1 * 3600)) +0000" git -c user.name=selftest -c user.email=selftest@invalid -c commit.gpgsign=false "${@:2}"; }
+    unit_assert_eq "nightly base precedes a branch merged since the last run" "main" "$(
+        cd "$repo"
+        dated 72 commit -q --allow-empty -m main
+        git checkout -q -b feature
+        dated 30 commit -q --allow-empty -m feature
+        git checkout -q -
+        dated 1 merge -q --no-ff -m merge feature
+        git log -1 --format=%s "$(eval "$base_cmd")"
+    )"
+}
+
 _UNIT_SUITE_SCRIPT="${BASH_SOURCE[0]}"
 _UNIT_TMP=""
 
@@ -294,6 +313,7 @@ _run_unit_suite_body() {
     test_failures_are_not_passes "$root" "$_UNIT_TMP"
     test_diff_scope "$root" "$_UNIT_TMP"
     test_release_and_msrv_scope "$root" "$_UNIT_TMP"
+    test_nightly_base "$root" "$_UNIT_TMP"
 }
 
 run_unit_suite() {
