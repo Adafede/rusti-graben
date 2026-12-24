@@ -38,21 +38,22 @@ def manifest_paths(meta: dict[str, Any]) -> list[str]:
     return sorted(pkg["manifest_path"] for pkg in workspace_member_packages(meta))
 
 
+def _is_lib(pkg: dict[str, Any]) -> bool:
+    return any(LIB_TARGET_KINDS.intersection(target.get("kind", [])) for target in pkg.get("targets", []))
+
+
 def has_lib_target(meta: dict[str, Any]) -> bool:
     """Return True if any workspace member defines a library or proc-macro target."""
-    return any(
-        LIB_TARGET_KINDS.intersection(target.get("kind", []))
-        for pkg in workspace_member_packages(meta)
-        for target in pkg.get("targets", [])
-    )
+    return any(_is_lib(pkg) for pkg in workspace_member_packages(meta))
 
 
-def first_msrv(meta: dict[str, Any]) -> str:
-    """Return the first declared rust_version among workspace members, or empty string."""
+def msrv_groups(meta: dict[str, Any]) -> list[str]:
+    """Return one `<rust-version> <crate>...` line per rust-version workspace members declare."""
+    groups: dict[str, list[str]] = {}
     for pkg in workspace_member_packages(meta):
         if pkg.get("rust_version"):
-            return str(pkg["rust_version"])
-    return ""
+            groups.setdefault(pkg["rust_version"], []).append(pkg["name"])
+    return [" ".join([version, *sorted(names)]) for version, names in sorted(groups.items())]
 
 
 def first_license(meta: dict[str, Any]) -> str:
@@ -63,12 +64,12 @@ def first_license(meta: dict[str, Any]) -> str:
     return licenses[0] if licenses else ""
 
 
-def has_stable_version(meta: dict[str, Any]) -> bool:
-    """Return True if any workspace member version is 1.0.0 or higher."""
-    return any(
-        bool(v) and not v.startswith("0.")
+def stable_libs(meta: dict[str, Any]) -> list[str]:
+    """Return sorted names of workspace library crates at version 1.0.0 or higher."""
+    return sorted(
+        pkg["name"]
         for pkg in workspace_member_packages(meta)
-        for v in (str(pkg.get("version", "")),)
+        if _is_lib(pkg) and not pkg["version"].startswith("0.")
     )
 
 
@@ -238,9 +239,9 @@ _META_HANDLERS: dict[str, Callable[[dict[str, Any]], int]] = {
     "packages": lambda m: _print_lines(package_names(m)),
     "manifests": lambda m: _print_lines(manifest_paths(m)),
     "has-lib": lambda m: 0 if has_lib_target(m) else 1,
-    "msrv": lambda m: _print_optional(first_msrv(m)),
+    "msrv": lambda m: _print_lines(msrv_groups(m)),
     "license": lambda m: _print_optional(first_license(m)),
-    "has-stable-version": lambda m: 0 if has_stable_version(m) else 1,
+    "stable-libs": lambda m: _print_lines(stable_libs(m)),
     "has-publishable": lambda m: 0 if has_publishable_package(m) else 1,
 }
 

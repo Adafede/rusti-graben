@@ -83,9 +83,9 @@ class TestMetadataQueries(unittest.TestCase):
             self.assertEqual(mk_meta.package_names(ws), ["cli-x", "core-x", "mid-x"])
             self.assertEqual(len(mk_meta.manifest_paths(ws)), 3)
             self.assertTrue(mk_meta.has_lib_target(ws))
-            self.assertEqual(mk_meta.first_msrv(ws), "1.100.0")
+            self.assertEqual(mk_meta.msrv_groups(ws), ["1.100.0 cli-x core-x mid-x"])
             self.assertEqual(mk_meta.first_license(ws), "Apache-2.0")
-            self.assertTrue(mk_meta.has_stable_version(ws))
+            self.assertEqual(mk_meta.stable_libs(ws), [])
             self.assertTrue(mk_meta.has_publishable_package(ws))
 
     def test_bin_only_pre_1_unpublishable(self) -> None:
@@ -102,9 +102,8 @@ class TestMetadataQueries(unittest.TestCase):
             )
             ws = {"workspace_members": [pkg["id"]], "packages": [pkg]}
             self.assertFalse(mk_meta.has_lib_target(ws))
-            self.assertEqual(mk_meta.first_msrv(ws), "")
+            self.assertEqual(mk_meta.msrv_groups(ws), [])
             self.assertEqual(mk_meta.first_license(ws), "")
-            self.assertFalse(mk_meta.has_stable_version(ws))
             self.assertFalse(mk_meta.has_publishable_package(ws))
 
     def test_lib_kinds_include_proc_macro_and_cdylib(self) -> None:
@@ -114,13 +113,10 @@ class TestMetadataQueries(unittest.TestCase):
                 ws = {"workspace_members": [pkg["id"]], "packages": [pkg]}
                 self.assertTrue(mk_meta.has_lib_target(ws), f"expected {kind} to count as lib")
 
-    def test_version_and_publish_edge_cases(self) -> None:
+    def test_custom_registry_is_publishable(self) -> None:
         with tempfile.TemporaryDirectory() as root:
-            empty_ver = _make_pkg(root, ".", "empty-ver", version="")
             custom_pub = _make_pkg(root, ".", "custom-pub", version="0.1.0", publish=["internal"])
-            ws_empty = {"workspace_members": [empty_ver["id"]], "packages": [empty_ver]}
             ws_pub = {"workspace_members": [custom_pub["id"]], "packages": [custom_pub]}
-            self.assertFalse(mk_meta.has_stable_version(ws_empty))
             self.assertTrue(mk_meta.has_publishable_package(ws_pub))
 
 
@@ -296,11 +292,11 @@ class TestCliDispatch(unittest.TestCase):
             rc, _, _ = self._run_main(["has-lib"], ws)
             self.assertEqual(rc, 0)
             rc, out, _ = self._run_main(["msrv"], ws)
-            self.assertEqual((rc, out.strip()), (0, "1.100.0"))
+            self.assertEqual((rc, out.strip()), (0, "1.100.0 cli-x core-x mid-x"))
             rc, out, _ = self._run_main(["license"], ws)
             self.assertEqual((rc, out.strip()), (0, "Apache-2.0"))
-            rc, _, _ = self._run_main(["has-stable-version"], ws)
-            self.assertEqual(rc, 0)
+            ws["packages"][1]["version"] = "1.2.0"
+            self.assertEqual(self._run_main(["stable-libs"], ws)[:2], (0, "mid-x\n"))
             rc, _, _ = self._run_main(["has-publishable"], ws)
             self.assertEqual(rc, 0)
 
@@ -313,7 +309,6 @@ class TestCliDispatch(unittest.TestCase):
             ws_bin = {"workspace_members": [bin_only["id"]], "packages": [bin_only]}
             self.assertEqual(self._run_main(["has-lib"], ws_bin)[0], 1)
             self.assertEqual(self._run_main(["msrv"], ws_bin)[:2], (0, ""))
-            self.assertEqual(self._run_main(["has-stable-version"], ws_bin)[0], 1)
             self.assertEqual(self._run_main(["has-publishable"], ws_bin)[0], 1)
 
     def test_main_plan_and_error_paths(self) -> None:
