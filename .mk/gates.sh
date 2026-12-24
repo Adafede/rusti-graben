@@ -3,11 +3,12 @@
 # supply-chain, and ratchet gates).
 
 run_for_affected_packages() {
-    local subcmd="$1" empty_mode="$2" empty_msg="$3" base p
+    local subcmd="$1" empty_mode="$2" empty_msg="$3" base names p
     shift 3
     if base="$(base_ref)"; then
         local -a pkgs=()
-        while IFS= read -r p; do [ -n "$p" ] && pkgs+=("$p"); done < <(affected_packages "$base")
+        names="$(affected_packages "$base")"
+        while IFS= read -r p; do [ -n "$p" ] && pkgs+=("$p"); done <<<"$names"
         if [ "${#pkgs[@]}" -eq 0 ]; then
             if [ "$empty_mode" = skip ]; then skip "$empty_msg against $base"; fi
             echo "[skip] $empty_msg against $base"
@@ -84,15 +85,16 @@ cmd_actions() {
 # shellcheck disable=SC2154  # SHELLCHECK_VERSION from mk.versions
 cmd_shell() {
     require shellcheck "$SHELLCHECK_VERSION"
-    local f
+    local f files
     local -a scripts=()
+    files="$(git ls-files)"
     while IFS= read -r f; do
         [ -f "$f" ] || continue
         case "$f" in
             *.sh) scripts+=("$f") ;;
             *) if head -n1 "$f" 2>/dev/null | grep -Eq '^#!.*[/ ](bash|sh)([[:space:]]|$)'; then scripts+=("$f"); fi ;;
         esac
-    done < <(git ls-files)
+    done <<<"$files"
     [ "${#scripts[@]}" -gt 0 ] || skip "no shell scripts"
     shellcheck --external-sources --severity=style "${scripts[@]}"
 }
@@ -120,7 +122,7 @@ cmd_ratchet() {
     validate_ratchet_inputs
     local base mb base_cargo old_allows new_allows base_local old key
     base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
-    mb="$(git merge-base "$base" HEAD)"
+    mb="$(merge_base "$base")"
     base_cargo="$(git show "$mb:Cargo.toml" 2>/dev/null || true)"
     if grep -Eq '^\[(workspace\.)?lints\.' <<<"$base_cargo"; then
         old_allows="$(count_lint_allows <<<"$base_cargo")"
@@ -143,19 +145,20 @@ cmd_ratchet() {
 
 # shellcheck disable=SC2154  # CONVENTIONAL_COMMIT_RE from .mk/catalog.sh
 cmd_commits() {
-    local subject base bad=0
+    local subject base mb bad=0
     if [ $# -gt 0 ] && [ -f "$1" ]; then
         subject="$(grep -v '^#' "$1" | head -1 || true)"
         grep -Eq "$CONVENTIONAL_COMMIT_RE" <<<"$subject" || die "not a conventional commit: $subject"
         return 0
     fi
     base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
+    mb="$(merge_base "$base")"
     while IFS= read -r subject; do
         if ! grep -Eq "$CONVENTIONAL_COMMIT_RE" <<<"$subject"; then
             echo "not a conventional commit: $subject"
             bad=1
         fi
-    done < <(git log --no-merges --format=%s "$(git merge-base "$base" HEAD)..HEAD")
+    done < <(git log --no-merges --format=%s "$mb..HEAD")
     [ "$bad" = 0 ]
 }
 
@@ -178,7 +181,7 @@ cmd_lint() {
 }
 
 cmd_lints_inherit() {
-    local sec manifest missing=0
+    local sec manifest manifests missing=0
     if ! grep -q '^\[workspace\.lints' Cargo.toml; then
         for sec in clippy rust rustdoc; do
             grep -q "^\[lints\.$sec\]" Cargo.toml || die "Cargo.toml is missing [lints.$sec]"
@@ -188,10 +191,11 @@ cmd_lints_inherit() {
     for sec in clippy rust rustdoc; do
         grep -q "^\[workspace\.lints\.$sec\]" Cargo.toml || die "Cargo.toml is missing [workspace.lints.$sec]"
     done
+    manifests="$(meta_py manifests --locked)"
     while IFS= read -r manifest; do
         awk '/^\[lints\]/{s=1;next} /^\[/{s=0} s && /^workspace *= *true/{f=1} END{exit !f}' "$manifest" ||
             { echo "missing '[lints] workspace = true' in $manifest"; missing=1; }
-    done < <(meta_py manifests --locked)
+    done <<<"$manifests"
     [ "$missing" = 0 ]
 }
 
@@ -278,7 +282,7 @@ cmd_refquiem() {
         case "$arg" in --base | --base=* | --since | --since=*) has_range=1 ;; esac
     done
     if [ "$has_range" = 0 ] && base="$(base_ref)"; then
-        mb="$(git merge-base "$base" HEAD)"
+        mb="$(merge_base "$base")"
         if [ "$mb" != "$(git rev-parse HEAD)" ] || ! git diff --quiet HEAD; then
             cargo refquiem --config .refquiem.toml --base "$mb" "$@"
         fi

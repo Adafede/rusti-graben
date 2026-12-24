@@ -70,10 +70,14 @@ msrv() {
 }
 
 # Branch this work merges into: MK_BASE, the PR base on CI, origin/HEAD, origin/main, origin/master.
+# The first two are named explicitly, so they are used unchecked: git fails on one that does not exist.
 base_ref() {
-    local ref
-    for ref in "${MK_BASE:-}" "${GITHUB_BASE_REF:+origin/$GITHUB_BASE_REF}" \
-        "$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || true)" origin/main origin/master; do
+    local ref="${MK_BASE:-${GITHUB_BASE_REF:+origin/$GITHUB_BASE_REF}}"
+    if [ -n "$ref" ]; then
+        echo "$ref"
+        return
+    fi
+    for ref in "$(git symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || true)" origin/main origin/master; do
         if [ -n "$ref" ] && git rev-parse -q --verify "$ref^{commit}" >/dev/null; then
             echo "$ref"
             return
@@ -82,17 +86,21 @@ base_ref() {
     return 1
 }
 
+merge_base() {
+    git merge-base "$1" HEAD || die "no merge base with $1 (git needs that ref and the full history)"
+}
+
 git_changed_files() {
     local base="$1" mb
     shift
-    mb="$(git merge-base "$base" HEAD 2>/dev/null)" || return 1
+    mb="$(merge_base "$base")" || return 1
     git diff --no-ext-diff --no-color --name-only "$mb" "$@"
     git ls-files --full-name --others --exclude-standard "$@"
 }
 
 write_rust_diff() {
     local base="$1" dest="$2" mb u
-    mb="$(git merge-base "$base" HEAD)"
+    mb="$(merge_base "$base")"
     git diff --no-ext-diff --no-color "$mb" -- '*.rs' >"$dest"
     while IFS= read -r u; do
         [ -n "$u" ] || continue
