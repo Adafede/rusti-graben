@@ -56,7 +56,12 @@ refresh_tool_path
 cmd="$(normalize_cmd_alias "${1:-ci}")"
 shift || true
 
-if dispatch_local_override "$cmd" "$@"; then exit 0; fi
+override_task="$(local_override_task "$cmd")"
+if [ -n "$override_task" ]; then
+    echo "($cmd: this repository's own task '$override_task', see LOCAL_OVERRIDES in mk.local)"
+    cargo_make "$override_task" "$@"
+    exit 0
+fi
 
 case "$cmd" in
     -h | --help | help) print_help ;;

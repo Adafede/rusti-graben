@@ -168,6 +168,40 @@ test_ratchet_and_adopt_cli() {
         unit_run_in_dir "$adopt_dir" env NO_COLOR=1 MK_BASE=base ./mk mutants-plan --mode diff
 }
 
+# Commits a two-crate workspace with the runner in $2 and tags it `base`.
+unit_make_repo() {
+    local root="$1" repo="$2" name
+    for name in one two; do
+        mkdir -p "$repo/crates/$name/src"
+        printf '[package]\nname = "%s"\nversion = "1.0.0"\nedition = "2024"\nrust-version = "1.85"\n\n[lints]\nworkspace = true\n' "$name" >"$repo/crates/$name/Cargo.toml"
+        printf '//! Fixture.\n' >"$repo/crates/$name/src/lib.rs"
+    done
+    printf '[workspace]\nresolver = "3"\nmembers = ["crates/one", "crates/two"]\n\n[workspace.lints.clippy]\ntodo = "allow"\n\n[workspace.lints.rust]\n\n[workspace.lints.rustdoc]\n' >"$repo/Cargo.toml"
+    printf '/target\n' >"$repo/.gitignore"
+    printf 'COVERAGE_FAIL_UNDER_LINES=50\nCOVERAGE_FAIL_UNDER_LINES=80\n' >"$repo/mk.local"
+    cp "$root/mk" "$root/mk.versions" "$repo/"
+    cp -R "$root/.mk" "$repo/.mk"
+    (cd "$repo" && cargo generate-lockfile --offline --quiet)
+    git -C "$repo" init -q
+    unit_commit "$repo" "chore: base"
+}
+
+# Commits everything in repo $1 and moves its `base` tag there.
+unit_commit() {
+    git -C "$1" add -A
+    git -C "$1" -c user.name=selftest -c user.email=selftest@invalid -c commit.gpgsign=false commit -qm "$2"
+    git -C "$1" tag -f base >/dev/null
+}
+
+unit_mk() { (cd "$1" && shift && env NO_COLOR=1 MK_BASE="${UNIT_BASE:-base}" ./mk "$@"); }
+
+test_failures_are_not_passes() {
+    local root="$1" repo="$2/failures"
+    unit_make_repo "$root" "$repo"
+    printf 'LOCAL_OVERRIDES=(fmt=broken)\ntask_broken() { false; echo "kept going"; }\n' >>"$repo/mk.local"
+    unit_assert_fails_with "a failing LOCAL_OVERRIDES task fails its gate" "own task 'broken'" unit_mk "$repo" fmt
+}
+
 _UNIT_SUITE_SCRIPT="${BASH_SOURCE[0]}"
 _UNIT_TMP=""
 
@@ -180,6 +214,7 @@ _run_unit_suite_body() {
     test_cli_surface "$root"
     test_mutants_plan_cli "$root"
     test_ratchet_and_adopt_cli "$root" "$_UNIT_TMP"
+    test_failures_are_not_passes "$root" "$_UNIT_TMP"
 }
 
 run_unit_suite() {
