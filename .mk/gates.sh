@@ -99,12 +99,14 @@ cmd_shell() {
     shellcheck --external-sources --severity=style "${scripts[@]}"
 }
 
-count_lint_allows() {
-    awk '/^\[(workspace\.)?lints\./{s=1;next} /^\[/{s=0} s && $0 !~ /^[[:space:]]*#/ && /[[:space:]]*=[[:space:]]*["'\'']allow["'\'']/{c++} END{print c+0}'
+# Every allowed lint as `[lints.table] lint`, sorted, the same for workspace and single-crate tables.
+lint_allows() {
+    awk '/^\[(workspace\.)?lints\./{s=$1;sub(/workspace\./,"",s);next} /^\[/{s=""}
+        s && $0 !~ /^[[:space:]]*#/ && /[[:space:]]*=[[:space:]]*["'\'']allow["'\'']/{sub(/^[[:space:]]*/,"");sub(/[[:space:]]*=.*/,"");print s, $0}' | LC_ALL=C sort -u
 }
 
 ratchet_old_value() {
-    sed -n "s/^$1=\"*\([0-9][0-9]*\)\"*.*/\1/p" <<<"$2" | head -1
+    sed -n "s/^$1=\"*\([0-9][0-9]*\)\"*.*/\1/p" <<<"$2" | tail -1
 }
 
 # shellcheck disable=SC2154  # ratchet vars from mk/mk.local
@@ -120,25 +122,24 @@ validate_ratchet_inputs() {
 # shellcheck disable=SC2154  # ratchet vars from mk/mk.local
 cmd_ratchet() {
     validate_ratchet_inputs
-    local base mb base_cargo old_allows new_allows base_local old key
+    local base mb base_cargo new_allows base_local old key
     base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
     mb="$(merge_base "$base")"
-    base_cargo="$(git show "$mb:Cargo.toml" 2>/dev/null || true)"
+    base_cargo="$(git show "$mb:./Cargo.toml" 2>/dev/null || true)"
     if grep -Eq '^\[(workspace\.)?lints\.' <<<"$base_cargo"; then
-        old_allows="$(count_lint_allows <<<"$base_cargo")"
-        new_allows="$(count_lint_allows <Cargo.toml)"
-        [ "$new_allows" -le "$old_allows" ] ||
-            die "Cargo.toml lint allow count went up from $old_allows to $new_allows (use #[expect(.., reason)] at the site)"
+        new_allows="$(LC_ALL=C comm -13 <(lint_allows <<<"$base_cargo") <(lint_allows <Cargo.toml))"
+        [ -z "$new_allows" ] ||
+            die "Cargo.toml has new lint allows (use #[expect(.., reason)] at the site): $new_allows"
     fi
-    base_local="$(git show "$mb:mk.local" 2>/dev/null || true)"
+    base_local="$(git show "$mb:./mk.local" 2>/dev/null || true)"
     old="$(ratchet_old_value COVERAGE_FAIL_UNDER_LINES "$base_local")"
-    if [ -z "$old" ] && git cat-file -e "$mb:mk" 2>/dev/null; then old=100; fi
+    if [ -z "$old" ] && git cat-file -e "$mb:./mk" 2>/dev/null; then old=100; fi
     if [ -n "$old" ] && [ "$COVERAGE_FAIL_UNDER_LINES" -lt "$old" ]; then
         die "COVERAGE_FAIL_UNDER_LINES went down from $old to $COVERAGE_FAIL_UNDER_LINES"
     fi
     for key in ECHOES_MAX_APPROXIMATE ECHOES_MAX_REUSE; do
         old="$(ratchet_old_value "$key" "$base_local")"
-        if [ -z "$old" ] && git cat-file -e "$mb:.echoes.toml" 2>/dev/null; then old=0; fi
+        if [ -z "$old" ] && git cat-file -e "$mb:./.echoes.toml" 2>/dev/null; then old=0; fi
         if [ -n "$old" ] && [ "${!key}" -gt "$old" ]; then die "$key went up from $old to ${!key}"; fi
     done
 }
