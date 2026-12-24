@@ -200,6 +200,15 @@ test_failures_are_not_passes() {
     unit_make_repo "$root" "$repo"
     printf 'LOCAL_OVERRIDES=(fmt=broken)\ntask_broken() { false; echo "kept going"; }\n' >>"$repo/mk.local"
     unit_assert_fails_with "a failing LOCAL_OVERRIDES task fails its gate" "own task 'broken'" unit_mk "$repo" fmt
+    UNIT_BASE=no-such-ref unit_assert_fails_with "an MK_BASE that does not exist fails" "no-such-ref" unit_mk "$repo" ratchet
+    UNIT_BASE="$(git -C "$repo" -c user.name=selftest -c user.email=selftest@invalid commit-tree -m unrelated 'HEAD^{tree}')" \
+        unit_assert_fails_with "commits fails without a merge base" "no merge base with" unit_mk "$repo" commits
+    printf 'not toml' >>"$repo/crates/two/Cargo.toml"
+    printf '// changed\n' >>"$repo/crates/one/src/lib.rs"
+    unit_assert_fails_with "mutants-plan fails when cargo metadata does" "CalledProcessError" unit_mk "$repo" mutants-plan
+    unit_assert_fails_with "mutants-diff fails when cargo metadata does" "CalledProcessError" unit_mk "$repo" mutants-diff
+    unit_assert_fails_with "test-changed fails when cargo metadata does" "CalledProcessError" unit_mk "$repo" test-changed
+    unit_assert_fails_with "lints-inherit fails when cargo metadata does" "CalledProcessError" unit_mk "$repo" lints-inherit
 }
 
 _UNIT_SUITE_SCRIPT="${BASH_SOURCE[0]}"
