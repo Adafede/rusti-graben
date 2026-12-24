@@ -149,14 +149,12 @@ def _is_root_trigger(rel_root: str) -> bool:
     return rel_root in ROOT_TRIGGER_FILES or rel_root.startswith(".mk/")
 
 
-def _is_package_trigger(rel: str, inside: str) -> bool:
+def _is_package_trigger(inside: str) -> bool:
+    """Any file may be a compile or test input, except hidden directories and standalone Markdown."""
     top = inside.split(os.sep)[0]
-    return (
-        rel.endswith(".rs")
-        or os.path.basename(rel) == "Cargo.toml"
-        or top in PACKAGE_TRIGGER_DIRS
-        or inside == "README.md"
-    )
+    if top in PACKAGE_TRIGGER_DIRS or inside == "README.md":
+        return True
+    return not top.startswith(".") and not inside.endswith(".md")
 
 
 def affected_packages(meta: dict[str, Any], git_root: str, root_dir: str, files: Iterable[str]) -> list[str]:
@@ -181,7 +179,7 @@ def affected_packages(meta: dict[str, Any], git_root: str, root_dir: str, files:
         matched = _match_package_dir(abs_file, dirs)
         if matched is not None:
             pdir, pid, _ = matched
-            if _is_package_trigger(rel, os.path.relpath(abs_file, pdir)):
+            if _is_package_trigger(os.path.relpath(abs_file, pdir)):
                 seeds.add(pid)
 
     rev_deps = _reverse_dep_graph(pkgs)

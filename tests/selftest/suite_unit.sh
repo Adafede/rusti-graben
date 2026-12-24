@@ -211,6 +211,45 @@ test_failures_are_not_passes() {
     unit_assert_fails_with "lints-inherit fails when cargo metadata does" "CalledProcessError" unit_mk "$repo" lints-inherit
 }
 
+# Whether the working tree of repo $2 counts as a docs-only diff, then its affected packages.
+unit_scope() {
+    (
+        load_mk_modules "$1"
+        cd "$2"
+        export MK_BASE=base ROOT_DIR="$2"
+        if docs_or_meta_only_diff; then echo docs-only; else echo code; fi
+        affected_packages base
+    ) | paste -sd' ' -
+}
+
+test_diff_scope() {
+    local root="$1" repo="$2/scope" plan
+    unit_make_repo "$root" "$repo"
+    mkdir -p "$repo/docs"
+    printf '# Two\n' >"$repo/crates/two/README.md"
+    printf 'v1\n' >"$repo/CHANGELOG.md"
+    printf '//! Fixture.\n#![doc = include_str!("../../../CHANGELOG.md")]\n' >"$repo/crates/one/src/lib.rs"
+    unit_commit "$repo" "docs: add notes"
+    printf 'v2\n' >"$repo/CHANGELOG.md"
+    unit_assert_eq "a root file compiled into a crate is code" "code" "$(unit_scope "$root" "$repo")"
+    git -C "$repo" checkout -q -- CHANGELOG.md
+    printf 'fn main() {}\n' >"$repo/docs/example.rs"
+    unit_assert_eq "Rust under docs/ is code" "code" "$(unit_scope "$root" "$repo")"
+    rm "$repo/docs/example.rs"
+    git -C "$repo" mv crates/two/README.md docs/two.md
+    unit_assert_eq "a file moved out of a crate affects that crate" "code two" "$(unit_scope "$root" "$repo")"
+
+    repo="$2/scope-outer/workspace"
+    unit_make_repo "$root" "$repo"
+    rm -rf "$repo/.git"
+    git -C "$2/scope-outer" init -q
+    unit_commit "$2/scope-outer" "chore: nest"
+    git -C "$2/scope-outer" config diff.mnemonicPrefix true
+    printf '\n/// Doubles.\npub fn double(x: usize) -> usize {\n    x * 2\n}\n' >>"$repo/crates/one/src/lib.rs"
+    plan="$(unit_mk "$repo" mutants-plan)"
+    unit_assert_contains "mutants-plan finds mutants in a nested workspace under any diff prefix setting" '"shards":1,"packages":["one"]' "$plan"
+}
+
 _UNIT_SUITE_SCRIPT="${BASH_SOURCE[0]}"
 _UNIT_TMP=""
 
@@ -224,6 +263,7 @@ _run_unit_suite_body() {
     test_mutants_plan_cli "$root"
     test_ratchet_and_adopt_cli "$root" "$_UNIT_TMP"
     test_failures_are_not_passes "$root" "$_UNIT_TMP"
+    test_diff_scope "$root" "$_UNIT_TMP"
 }
 
 run_unit_suite() {
