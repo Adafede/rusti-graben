@@ -1,11 +1,11 @@
 # shellcheck shell=bash
-# Layer 3: Tier orchestrator and LOCAL_OVERRIDES guard/dispatch.
+# Layer 3: Tier orchestrator and LOCAL_OVERRIDES guard/lookup.
 
-# A standard gate this repository implements itself: `gate` or `gate=task`.
+# Prints the task this repository runs in place of standard gate $1, if any:
+# LOCAL_OVERRIDES lists them as `gate` or `gate=task`.
 # shellcheck disable=SC2154  # LOCAL_OVERRIDES from mk/mk.local
-dispatch_local_override() {
+local_override_task() {
     local target_cmd="$1" override
-    shift
     for override in ${LOCAL_OVERRIDES[@]+"${LOCAL_OVERRIDES[@]}"}; do
         case "${override%%=*}" in
             # Overriding them would bypass run_mutants' limits and watchdog.
@@ -14,12 +14,10 @@ dispatch_local_override() {
                 ;;
         esac
         if [ "${override%%=*}" = "$target_cmd" ]; then
-            echo "($target_cmd: this repository's own task '${override#*=}', see LOCAL_OVERRIDES in mk.local)"
-            cargo_make "${override#*=}" "$@"
-            return 0
+            echo "${override#*=}"
+            return
         fi
     done
-    return 1
 }
 
 # Runs every gate as its own process (so `set -e` holds inside each), keeps
