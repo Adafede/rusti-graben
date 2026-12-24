@@ -73,9 +73,9 @@ test_budget_and_kv_helpers() {
         load_mk_modules "$root"
         local allows_sample kv_file="$tmp/mk.local"
         allows_sample=$'[workspace.lints.clippy]\n# commented = "allow"\nfoo = "allow"\nbar = "warn"'
-        unit_assert_eq "count_lint_allows ignores comments" "1" "$(count_lint_allows <<<"$allows_sample")"
+        unit_assert_eq "lint_allows ignores comments" "[lints.clippy] foo" "$(lint_allows <<<"$allows_sample")"
         allows_sample=$'[workspace.lints.clippy]\nfoo = \'allow\'\nbar =\t"allow"\nbaz = { level = "allow", priority = -1 }'
-        unit_assert_eq "count_lint_allows counts single-quoted and tab-aligned allows" "3" "$(count_lint_allows <<<"$allows_sample")"
+        unit_assert_eq "lint_allows reads single-quoted and tab-aligned allows" $'[lints.clippy] bar\n[lints.clippy] baz\n[lints.clippy] foo' "$(lint_allows <<<"$allows_sample")"
         CI=1 mutants_compute_budget 1 8
         unit_assert_eq "budget in-place CI jobs" "1" "$_MK_M_JOBS"
         unit_assert_eq "budget in-place CI threads" "8" "$_MK_M_THREADS"
@@ -248,6 +248,11 @@ test_diff_scope() {
     printf '\n/// Doubles.\npub fn double(x: usize) -> usize {\n    x * 2\n}\n' >>"$repo/crates/one/src/lib.rs"
     plan="$(unit_mk "$repo" mutants-plan)"
     unit_assert_contains "mutants-plan finds mutants in a nested workspace under any diff prefix setting" '"shards":1,"packages":["one"]' "$plan"
+    sed -i.bak 's/=80$/=70/' "$repo/mk.local"
+    unit_assert_fails_with "ratchet reads the last floor of a nested workspace" "went down from 80 to 70" unit_mk "$repo" ratchet
+    sed -i.bak 's/=70$/=80/' "$repo/mk.local"
+    sed -i.bak 's/^todo = /unwrap_used = /' "$repo/Cargo.toml"
+    unit_assert_fails_with "ratchet rejects swapping one lint allow for another" "[lints.clippy] unwrap_used" unit_mk "$repo" ratchet
 }
 
 _UNIT_SUITE_SCRIPT="${BASH_SOURCE[0]}"

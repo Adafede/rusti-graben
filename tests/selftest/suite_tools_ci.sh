@@ -178,7 +178,7 @@ test_semver_wasm_ratchet() {
     perl -pi -e 's/^COVERAGE_FAIL_UNDER_LINES=.*/COVERAGE_FAIL_UNDER_LINES="1"/' mk.local
     expect_fail ratchet "went down" "coverage floor lowered"
     perl -pi -e 's/^redundant_pub_crate = "allow"/redundant_pub_crate = "allow"\nmissing_docs = "allow"/' Cargo.toml
-    expect_fail ratchet "lint allow count went up" "new lint allow added to Cargo.toml"
+    expect_fail ratchet "new lint allows" "new lint allow added to Cargo.toml"
     perl -pi -e 's/^COVERAGE_FAIL_UNDER_LINES=.*/COVERAGE_FAIL_UNDER_LINES="100"\nECHOES_MAX_APPROXIMATE=0/' mk.local
     git commit -qam "baseline echoes ratchet"
     perl -pi -e 's/^ECHOES_MAX_APPROXIMATE=.*/ECHOES_MAX_APPROXIMATE=5/' mk.local
@@ -188,7 +188,7 @@ test_semver_wasm_ratchet() {
     perl -pi -e 's/^redundant_pub_crate = "allow"/# commented_lint = "allow"\nredundant_pub_crate = "allow"/' Cargo.toml
     git commit -qam "chore: add commented allow"
     perl -pi -e 's/^# commented_lint = "allow"/missing_docs = "allow"/' Cargo.toml
-    MK_BASE=HEAD expect_fail ratchet "lint allow count went up" "commented allow replaced by active lint allow"
+    MK_BASE=HEAD expect_fail ratchet "new lint allows" "commented allow replaced by active lint allow"
 }
 
 test_tiers_and_boundaries() {
