@@ -178,6 +178,10 @@ class TestPackageGraphScoping(unittest.TestCase):
                 [],
             )
             self.assertEqual(
+                mk_meta.affected_packages(ws, root, root, ["crates/cli/data/masses.csv"]),
+                ["cli-x"],
+            )
+            self.assertEqual(
                 mk_meta.affected_packages(ws, root, root, ["crates/core/README.md"]),
                 ["cli-x", "core-x", "mid-x"],
             )
