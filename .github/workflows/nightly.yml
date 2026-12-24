@@ -80,7 +80,7 @@ jobs:
           mode="full"
           base=""
           if [ "$EVENT_NAME" = "schedule" ] && [ "$dow" != "7" ]; then
-            base="$(git rev-list -n 1 --before='26 hours ago' HEAD 2>/dev/null || true)"
+            base="$(git rev-list --first-parent -n 1 --before='26 hours ago' HEAD 2>/dev/null || true)"
             if [ -n "$base" ]; then
               mode="affected"
             fi
