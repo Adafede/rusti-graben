@@ -90,7 +90,7 @@ When adopting `rusti-graben` in an existing codebase, **never weaken a gate glob
    ./mk coverage-baseline   # sets COVERAGE_FAIL_UNDER_LINES in mk.local
    ./mk echoes-baseline     # sets ECHOES_MAX_APPROXIMATE and ECHOES_MAX_REUSE in mk.local
    ```
-   Optional per-gate adoption flags (`ADOPT_MUTANTS=0`, `ADOPT_ECHOES=0`, `ADOPT_REFQUIEM=0`, `ADOPT_MODULA=0`, `ADOPT_WORKFLOWS=0`) allow staging config files progressively.
+   Optional per-gate adoption flags (`ADOPT_MUTANTS=0`, `ADOPT_ECHOES=0`, `ADOPT_REFQUIEM=0`, `ADOPT_WORKFLOWS=0`) allow staging config files progressively.
 2. **Scope legacy lints**: Use `#[expect(lint, reason = "...")]` at specific sites, or record legacy workspace-wide `# Ratchet` allow lines in `Cargo.toml` (`./mk ratchet` prevents adding new `"allow"` lines and encourages retiring existing ones).
 3. **Track all exceptions in [`docs/DEBT.md`](./docs/DEBT.md)**: Document every `deny.toml` duplicate skip, `.cargo/mutants.toml` exclusion, `// echoes: allow`, `// refquiem: allow(name)`, and `// modula: allow(rule)` with its reason and removal condition. See [`docs/ADOPTING.md`](./docs/ADOPTING.md).
 

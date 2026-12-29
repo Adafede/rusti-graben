@@ -161,7 +161,9 @@ class TestPackageGraphScoping(unittest.TestCase):
                 ".mk/core.sh",
                 "mk.local",
                 "clippy.toml",
+                ".cargo/config",
                 ".cargo/config.toml",
+                ".modula.toml",
             ):
                 self.assertEqual(
                     mk_meta.affected_packages(ws, root, root, [trigger]),
