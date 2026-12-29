@@ -17,7 +17,6 @@ DRY_RUN="${DRY_RUN:-1}"
 ADOPT_MUTANTS="${ADOPT_MUTANTS:-1}"
 ADOPT_ECHOES="${ADOPT_ECHOES:-1}"
 ADOPT_REFQUIEM="${ADOPT_REFQUIEM:-1}"
-ADOPT_MODULA="${ADOPT_MODULA:-1}"
 ADOPT_WORKFLOWS="${ADOPT_WORKFLOWS:-1}"
 
 STANDARD=(
@@ -38,13 +37,12 @@ MARKER="rusti-graben standard runner"
 FILES=(
     rust-toolchain.toml rustfmt.toml clippy.toml deny.toml
     .config/nextest.toml bacon.toml .editorconfig .vscode/settings.json
-    .tombi.toml .typos.toml prek.toml CLAUDE.md
+    .tombi.toml .typos.toml .modula.toml prek.toml CLAUDE.md
     .github/PULL_REQUEST_TEMPLATE.md .github/dependabot.yml renovate.json
 )
 [ "$ADOPT_MUTANTS" = 1 ] && FILES+=(.cargo/mutants.toml)
 [ "$ADOPT_ECHOES" = 1 ] && FILES+=(.echoes.toml)
 [ "$ADOPT_REFQUIEM" = 1 ] && FILES+=(.refquiem.toml)
-[ "$ADOPT_MODULA" = 1 ] && FILES+=(.modula.toml)
 [ "$ADOPT_WORKFLOWS" = 1 ] && FILES+=(.github/workflows/ci.yml .github/workflows/nightly.yml .github/workflows/release.yml)
 GITIGNORE_LINES=(lcov.info 'mutants.out*/')
 CARGO_MAKE_VERSION="0.38.0"

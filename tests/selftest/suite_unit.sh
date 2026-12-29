@@ -301,7 +301,7 @@ test_nightly_base() {
 }
 
 test_modula_per_package() {
-    local root="$1" calls
+    local root="$1" tmp="$2" calls rc=0 mod_dir sentinel
     calls="$(
         load_mk_modules "$root"
         require_modula() { :; }
@@ -318,6 +318,96 @@ cargo modula --package one --json
 modula: two
 cargo modula --package two --json
 cargo modula --package one" "$calls"
+
+    (
+        load_mk_modules "$root"
+        require_modula() { :; }
+        check_modula_sysroot() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula_audit
+        modula_packages_in_scope() { return 1; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula_audit
+        cargo() { echo "unexpected cargo $*"; }
+        cmd_modula_audit >/dev/null 2>&1
+    ) || rc=$?
+    unit_assert_eq "modula-audit propagates package discovery failure" "1" "$rc"
+
+    rc=0
+    (
+        load_mk_modules "$root"
+        require_modula() { :; }
+        check_modula_sysroot() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by run_modula_for_packages
+        modula_packages_in_scope() { :; }
+        cmd_modula_audit >/dev/null 2>&1
+    ) || rc=$?
+    unit_assert_eq "modula-audit fails when package scope is empty" "1" "$rc"
+
+    mod_dir="$tmp/modula-unit"
+    mkdir -p "$mod_dir"
+    printf 'new-cycle = "deny"\nover-exposed = "deny"\n' >"$mod_dir/.modula.toml"
+    calls="$(
+        cd "$mod_dir"
+        load_mk_modules "$root"
+        require_modula() { :; }
+        check_modula_sysroot() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        base_ref() { echo origin/main; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        merge_base() { echo deadbeef; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        git_changed_files() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        changed_rust_packages() { echo one; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        cargo() { echo "cargo $*"; }
+        MODULA_PACKAGES=(one two)
+        cmd_modula --min-headline 0.5
+    )"
+    unit_assert_eq "modula keeps computed --base with analysis options" \
+"modula: one
+cargo modula --package one --base deadbeef --min-headline 0.5" "$calls"
+
+    calls="$(
+        cd "$mod_dir"
+        load_mk_modules "$root"
+        require_modula() { :; }
+        check_modula_sysroot() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        base_ref() { echo origin/main; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        merge_base() { echo deadbeef; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        git_changed_files() { echo .modula.toml; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        changed_rust_packages() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        cargo() { echo "cargo $*"; }
+        MODULA_PACKAGES=(one two)
+        cmd_modula
+    )"
+    unit_assert_eq "modula analyzes all scoped packages when .modula.toml changes" \
+"modula: one
+cargo modula --package one --base deadbeef
+modula: two
+cargo modula --package two --base deadbeef" "$calls"
+
+    sentinel="$tmp/mk-tools-modula/cargo-modula/testrev/bin/cargo-modula"
+    mkdir -p "$(dirname "$sentinel")"
+    printf 'existing\n' >"$sentinel"
+    rc=0
+    (
+        load_mk_modules "$root"
+        MK_TOOLS_DIR="$tmp/mk-tools-modula"
+        MODULA_REV="testrev"
+        MODULA_VERSION="9.9.9"
+        # shellcheck disable=SC2329  # invoked indirectly by install_modula
+        modula_cached() { return 1; }
+        # shellcheck disable=SC2329  # invoked indirectly by install_modula
+        cargo() { return 1; }
+        install_modula >/dev/null 2>&1
+    ) || rc=$?
+    unit_assert_eq "install_modula fails cleanly on cargo install failure" "1" "$rc"
+    unit_assert_eq "install_modula preserves existing root on failure" "existing" "$(cat "$sentinel")"
 }
 
 _UNIT_SUITE_SCRIPT="${BASH_SOURCE[0]}"
@@ -336,7 +426,7 @@ _run_unit_suite_body() {
     test_diff_scope "$root" "$_UNIT_TMP"
     test_release_and_msrv_scope "$root" "$_UNIT_TMP"
     test_nightly_base "$root" "$_UNIT_TMP"
-    test_modula_per_package "$root"
+    test_modula_per_package "$root" "$_UNIT_TMP"
 }
 
 run_unit_suite() {
