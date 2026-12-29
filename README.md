@@ -63,6 +63,8 @@ Re-run `scripts/adopt.sh` at any time to sync the standard runner (`mk`, `mk.ver
 | `msrv` | Blocking (`./mk ci`) | `cargo +<msrv> check` | Verified build on declared `rust-version` (skips inside tiers when `lint` passed on identical `rustc`) |
 | `echoes` (`duplication`, `dup`) | Blocking (`./mk ci`) | cargo-echoes | 0 exact duplicates; approximate & dependency reuse ratcheted |
 | `refquiem` (`stale-refs`) | Blocking (`./mk ci`) | cargo-refquiem | No stale mentions of deleted or signature-changed items |
+| `modula` (`modularity`) | Blocking (`./mk ci`) | cargo-modula | No new sibling module cycles or over-exposed item visibility |
+| `modula-audit` | On-demand | cargo-modula | Full-workspace modularity score, cycles, leaks & over-exposure report |
 | `semver` | Blocking (`./mk ci`) | cargo-semver-checks | No breaking API changes since last `v*` tag (1.0+ libs) |
 | `wasm` | Blocking (`./mk ci`) | `cargo check --target wasm32-unknown-unknown` | Verified when `wasm32` target is declared |
 | `mutants-diff` | Blocking (`./mk ci`) | cargo-mutants `--in-diff` | 0 surviving mutants in touched packages in mutation scope |
@@ -90,7 +92,7 @@ When adopting `rusti-graben` in an existing codebase, **never weaken a gate glob
    ```
    Optional per-gate adoption flags (`ADOPT_MUTANTS=0`, `ADOPT_ECHOES=0`, `ADOPT_REFQUIEM=0`, `ADOPT_WORKFLOWS=0`) allow staging config files progressively.
 2. **Scope legacy lints**: Use `#[expect(lint, reason = "...")]` at specific sites, or record legacy workspace-wide `# Ratchet` allow lines in `Cargo.toml` (`./mk ratchet` prevents adding new `"allow"` lines and encourages retiring existing ones).
-3. **Track all exceptions in [`docs/DEBT.md`](./docs/DEBT.md)**: Document every `deny.toml` duplicate skip, `.cargo/mutants.toml` exclusion, `// echoes: allow`, and `// refquiem: allow(name)` with its reason and removal condition. See [`docs/ADOPTING.md`](./docs/ADOPTING.md).
+3. **Track all exceptions in [`docs/DEBT.md`](./docs/DEBT.md)**: Document every `deny.toml` duplicate skip, `.cargo/mutants.toml` exclusion, `// echoes: allow`, `// refquiem: allow(name)`, and `// modula: allow(rule)` with its reason and removal condition. See [`docs/ADOPTING.md`](./docs/ADOPTING.md).
 
 ## Requirements & Known Limitations
 

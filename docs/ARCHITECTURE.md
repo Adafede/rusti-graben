@@ -63,8 +63,8 @@ Each file and module owns one cohesive responsibility:
 | Layer 3 | `.mk/nightly.sh` | Nightly coverage/powerset/miri/outdated handlers, release dry-run, template selftest, and fallback dispatch. |
 | Layer 3 | `.mk/tier.sh` | `LOCAL_OVERRIDES` safety guard/dispatch, tier loop runner, and nightly idle-run short-circuiting. |
 | Layer 4 | `mk` | Thin entrypoint sourcing config and `.mk/` modules, normalizing aliases, checking overrides, and dispatching commands. |
-| Layer 4 | `mk.versions` | Single source of truth for pinned nightly toolchain, `cargo-binstall` crate versions, `tombi`, and `shellcheck`. |
-| Layer 4 | `mk.local` | Repository-specific gate additions, overrides, extra tools, package scopes, and monotonic ratchets. |
+| Layer 4 | `mk.versions` | Single source of truth for pinned nightly toolchain, `cargo-binstall` crate versions, `tombi`, `shellcheck`, and commit-pinned `cargo-modula`. |
+| Layer 4 | `mk.local` | Repository-specific gate additions, overrides, extra tools, package scopes (`MIRI_PACKAGES`, `MUTANTS_PACKAGES`, `MODULA_PACKAGES`), and monotonic ratchets. |
 | Layer 4 | `scripts/adopt.sh` | Modular idempotent adoption and sync runner for `mk`, `mk.versions`, `.mk/*`, setup action, gate configs, lints, and contributor docs. |
 | Layer 4 | `tests/gate_selftest.sh` & `tests/selftest/*.sh` | Scratch-repo failure-injection harness, modular gate suites, fast unit/characterization suite, and adoption fixture suite. |
 | Layer 4 | `tests/test_meta.py` | Unit and seeded-DAG property tests for pure metadata, package-graph, and shard-planning logic in `.mk/meta.py`. |
