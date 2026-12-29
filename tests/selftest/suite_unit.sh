@@ -300,6 +300,26 @@ test_nightly_base() {
     )"
 }
 
+test_modula_per_package() {
+    local root="$1" calls
+    calls="$(
+        load_mk_modules "$root"
+        require_modula() { :; }
+        check_modula_sysroot() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula_audit
+        cargo() { echo "cargo $*"; }
+        MODULA_PACKAGES=(one two)
+        cmd_modula_audit --json
+        cmd_modula_audit -p one
+    )"
+    unit_assert_eq "modula runs per package and translates -p to --package" \
+"modula: one
+cargo modula --package one --json
+modula: two
+cargo modula --package two --json
+cargo modula --package one" "$calls"
+}
+
 _UNIT_SUITE_SCRIPT="${BASH_SOURCE[0]}"
 _UNIT_TMP=""
 
@@ -316,6 +336,7 @@ _run_unit_suite_body() {
     test_diff_scope "$root" "$_UNIT_TMP"
     test_release_and_msrv_scope "$root" "$_UNIT_TMP"
     test_nightly_base "$root" "$_UNIT_TMP"
+    test_modula_per_package "$root"
 }
 
 run_unit_suite() {

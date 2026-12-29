@@ -297,16 +297,43 @@ cmd_refquiem() {
 }
 
 # shellcheck disable=SC2154  # MODULA_PACKAGES from mk/mk.local
-modula_scope_args() {
-    local pkg
-    if has_pkg_flag "$@"; then return 0; fi
+modula_packages_in_scope() {
     if [ "${#MODULA_PACKAGES[@]}" -gt 0 ]; then
-        for pkg in "${MODULA_PACKAGES[@]}"; do
-            printf '%s\n' --package "$pkg"
-        done
+        printf '%s\n' "${MODULA_PACKAGES[@]}"
     else
-        printf '%s\n' --workspace
+        meta_py packages --locked
     fi
+}
+
+modula_translate_args() {
+    local expect_pkg=0 arg
+    _MK_MODULA_ARGS=()
+    for arg in "$@"; do
+        if [ "$expect_pkg" = 1 ]; then
+            _MK_MODULA_ARGS+=("$arg")
+            expect_pkg=0
+            continue
+        fi
+        case "$arg" in
+            -p)
+                _MK_MODULA_ARGS+=(--package)
+                expect_pkg=1
+                ;;
+            -p=*) _MK_MODULA_ARGS+=("--package=${arg#-p=}") ;;
+            *) _MK_MODULA_ARGS+=("$arg") ;;
+        esac
+    done
+}
+
+run_modula_for_packages() {
+    local pkg failed=0
+    local -a args=("$@")
+    while IFS= read -r pkg; do
+        [ -n "$pkg" ] || continue
+        echo "modula: $pkg"
+        cargo modula --package "$pkg" "${args[@]}" || failed=1
+    done
+    return "$failed"
 }
 
 check_modula_sysroot() {
@@ -318,42 +345,52 @@ check_modula_sysroot() {
 
 cmd_modula() {
     require_modula
-    local key arg explicit=0 base mb
-    local -a scope=()
+    local key arg explicit=0 base mb touched scope_pkgs selected
+    local -a args=() extra=()
     for key in 'new-cycle = "deny"' 'over-exposed = "deny"'; do
         grep -q "^$key" .modula.toml 2>/dev/null || die ".modula.toml must set '$key'"
     done
     check_modula_sysroot
-    while IFS= read -r arg; do [ -n "$arg" ] && scope+=("$arg"); done < <(modula_scope_args "$@")
-    for arg in "$@"; do
+    modula_translate_args "$@"
+    args=("${_MK_MODULA_ARGS[@]}")
+    if has_pkg_flag "${args[@]}"; then
+        cargo modula "${args[@]}"
+        return
+    fi
+    for arg in "${args[@]}"; do
         case "$arg" in
             --base | --base=* | --min-headline | --min-headline=* | --require-acyclic | --max-overexposed | --max-overexposed=* | --emit-ir | --emit-ir-to | --emit-ir-to=*)
                 explicit=1
                 ;;
         esac
     done
+    scope_pkgs="$(modula_packages_in_scope)"
     if [ "$explicit" = 1 ]; then
-        cargo modula ${scope[@]+"${scope[@]}"} "$@"
+        run_modula_for_packages "${args[@]}" <<<"$scope_pkgs"
         return
     fi
     base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
     mb="$(merge_base "$base")"
-    if [ "$mb" = "$(git rev-parse HEAD)" ] &&
-        git diff --quiet HEAD &&
-        [ -z "$(git ls-files --others --exclude-standard -- '*.rs' 'Cargo.toml' '*/Cargo.toml')" ]; then
-        skip "no Rust changes against $base (run './mk modula-audit' to score the full workspace)"
-    fi
-    if [ "${GITHUB_ACTIONS:-}" = true ]; then set -- --github "$@"; fi
-    cargo modula ${scope[@]+"${scope[@]}"} --base "$mb" "$@"
+    touched="$(changed_rust_packages "$base")"
+    selected="$(LC_ALL=C comm -12 <(LC_ALL=C sort -u <<<"$touched") <(LC_ALL=C sort -u <<<"$scope_pkgs") | awk 'NF')"
+    [ -n "$selected" ] ||
+        skip "no Rust changes in modula scope against $base (run './mk modula-audit' to score the full workspace)"
+    extra=(--base "$mb")
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then extra+=(--github); fi
+    run_modula_for_packages "${extra[@]}" "${args[@]}" <<<"$selected"
 }
 
 cmd_modula_audit() {
     require_modula
     check_modula_sysroot
-    local arg
-    local -a scope=()
-    while IFS= read -r arg; do [ -n "$arg" ] && scope+=("$arg"); done < <(modula_scope_args "$@")
-    cargo modula ${scope[@]+"${scope[@]}"} "$@"
+    local -a args=()
+    modula_translate_args "$@"
+    args=("${_MK_MODULA_ARGS[@]}")
+    if has_pkg_flag "${args[@]}"; then
+        cargo modula "${args[@]}"
+        return
+    fi
+    run_modula_for_packages "${args[@]}" < <(modula_packages_in_scope)
 }
 
 cmd_semver() {
