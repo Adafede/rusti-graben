@@ -28,6 +28,7 @@ LOCAL_CARGO_TOOLS=()    # extra crate@version tools, installed and version-check
 LOCAL_SYSTEM_PACKAGES=() # apt packages ./mk setup installs on CI (Linux runners)
 MIRI_PACKAGES=()        # crates miri tests (default: the whole workspace)
 MUTANTS_PACKAGES=()     # crates cargo-mutants mutates (default: the whole workspace)
+MODULA_PACKAGES=()      # crates cargo-modula analyzes (default: the whole workspace)
 COVERAGE_FAIL_UNDER_LINES=100
 ECHOES_MAX_APPROXIMATE=0 # ratcheted approximate duplicate blocks (only down)
 ECHOES_MAX_REUSE=0       # ratcheted dependency-reuse opportunities (only down)
@@ -96,6 +97,8 @@ case "$cmd" in
     echoes) cmd_echoes "$@" ;;
     echoes-baseline) cmd_echoes_baseline ;;
     refquiem) cmd_refquiem "$@" ;;
+    modula) cmd_modula "$@" ;;
+    modula-audit) cmd_modula_audit "$@" ;;
     semver) cmd_semver ;;
     wasm) cmd_wasm ;;
     mutants) run_mutants "$@" ;;

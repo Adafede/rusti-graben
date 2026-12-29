@@ -22,11 +22,12 @@ it to update a repository). Everything specific to a repository lives in
 | `LOCAL_CI_GATES` | the repository's own checks, added to `./mk ci` (`task_<name>()` in `mk.local`, or a cargo-make task) |
 | `LOCAL_NIGHTLY_GATES` | the same for `./mk ci-nightly` |
 | `LOCAL_OVERRIDES` | a standard gate run as the repository's own task: `test`, or `wasm=check-wasm` |
-| `LOCAL_CARGO_TOOLS` | extra pinned tools (`cargo-make@0.37.24`), installed and version-checked |
+| `LOCAL_CARGO_TOOLS` | extra pinned tools (`cargo-make@0.38.0`), installed and version-checked |
 | `LOCAL_SETUP` | custom setup tasks `./mk setup` runs in every tier, for installs a pin cannot express |
 | `LOCAL_SYSTEM_PACKAGES` | apt packages `./mk setup` installs on CI |
 | `MIRI_PACKAGES` | the crates `./mk miri` tests, when not the whole workspace (miri cannot spawn processes or open sockets) |
 | `MUTANTS_PACKAGES` | the crates `./mk mutants` and `./mk mutants-diff` mutate, when not the whole workspace |
+| `MODULA_PACKAGES` | the crates `./mk modula` and `./mk modula-audit` analyze, when not the whole workspace |
 | `COVERAGE_FAIL_UNDER_LINES` | the coverage floor (`./mk coverage-baseline`; the `ratchet` gate keeps it from dropping) |
 | `ECHOES_MAX_APPROXIMATE`, `ECHOES_MAX_REUSE` | legacy echoes counts (`./mk echoes-baseline`; the `ratchet` gate keeps them from rising) |
 
@@ -61,6 +62,7 @@ Every gate stays on. What cannot be fixed yet is recorded where reviewers see it
 | Duplicate dependency versions | `deny.toml` `[bans] skip`, with a reason |
 | Intentional duplicate code | `// echoes: allow` above the copy, with a reason |
 | Intentional historical reference | `// refquiem: allow(name)` or `<!-- refquiem: allow(name) -->` above the mention, or `allow`/`exclude` in `.refquiem.toml` (unused markers fail the gate) |
+| Intentional module cycle or wider visibility | `// modula: allow(new-cycle)` or `// modula: allow(over-exposed)` above the item, recorded in `docs/DEBT.md` |
 | Legacy approximate duplicates / dependency reuse | `./mk echoes-baseline` records the counts in `mk.local`; the gate fails if they grow, `ratchet` if they are raised (exact duplicates are always fixed) |
 | Lints the code does not pass yet | a `# Ratchet` block of `allow` lines with counts in the lint table; fix one, delete its line (`./mk ratchet` rejects adding new `allow` lines) |
 | Mutant no test can kill | `.cargo/mutants.toml` exclusion, with a comment |
@@ -72,5 +74,5 @@ Every gate stays on. What cannot be fixed yet is recorded where reviewers see it
   crates are in development: breaking changes need no version bump.
 - `wasm` runs only when `rust-toolchain.toml` or `Cargo.toml` declares `wasm32`.
 - `msrv` needs `rust-version` in `Cargo.toml`.
-- `commits`, `ratchet` and `mutants-diff` compare with the base branch
+- `commits`, `ratchet`, `modula` and `mutants-diff` compare with the base branch
   (`origin/HEAD`, `origin/main` or `origin/master`; override with `MK_BASE`).

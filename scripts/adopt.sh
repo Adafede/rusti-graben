@@ -17,6 +17,7 @@ DRY_RUN="${DRY_RUN:-1}"
 ADOPT_MUTANTS="${ADOPT_MUTANTS:-1}"
 ADOPT_ECHOES="${ADOPT_ECHOES:-1}"
 ADOPT_REFQUIEM="${ADOPT_REFQUIEM:-1}"
+ADOPT_MODULA="${ADOPT_MODULA:-1}"
 ADOPT_WORKFLOWS="${ADOPT_WORKFLOWS:-1}"
 
 STANDARD=(
@@ -43,9 +44,10 @@ FILES=(
 [ "$ADOPT_MUTANTS" = 1 ] && FILES+=(.cargo/mutants.toml)
 [ "$ADOPT_ECHOES" = 1 ] && FILES+=(.echoes.toml)
 [ "$ADOPT_REFQUIEM" = 1 ] && FILES+=(.refquiem.toml)
+[ "$ADOPT_MODULA" = 1 ] && FILES+=(.modula.toml)
 [ "$ADOPT_WORKFLOWS" = 1 ] && FILES+=(.github/workflows/ci.yml .github/workflows/nightly.yml .github/workflows/release.yml)
 GITIGNORE_LINES=(lcov.info 'mutants.out*/')
-CARGO_MAKE_VERSION="0.37.24"
+CARGO_MAKE_VERSION="0.38.0"
 
 changes=0
 layout="single"

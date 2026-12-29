@@ -23,7 +23,7 @@ Always set `NO_COLOR=1` (or `CI=1`) when reading output programmatically.
    - `LICENSE*`, `NOTICE*`, nested `crates/*/README.md`, and script/manifest edits trigger full Rust gates.
 4. **Monotonic ratchets**: `./mk ratchet` validates `COVERAGE_FAIL_UNDER_LINES` (`0..=100`), `ECHOES_MAX_APPROXIMATE`, and `ECHOES_MAX_REUSE` as non-negative integers, enforces implicit base defaults (`COVERAGE_FAIL_UNDER_LINES=100` when `mk` exists on base; `ECHOES_MAX_*=0` when `.echoes.toml` exists on base), and counts only non-comment `= "allow"` lines inside `[lints.*]` / `[workspace.lints.*]`.
 5. **Strict human/agent doc separation**: `local:docs_boundary` in `mk.local` fails `./mk ci` if any file under `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CITATION.cff`, `codemeta.json`, `docs/`, `.github/`, or `crates/` references `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `.agents/`, or agent instructions. Agent files may link to human docs (`docs/GATES.md`, `docs/ADOPTING.md`, `docs/DEBT.md`), never the reverse.
-6. **Tool pin enforcement**: `tools` hard-fails on missing binaries or versions differing from `mk.versions` (`RUST_NIGHTLY`, `TOMBI_VERSION`, `SHELLCHECK_VERSION`, `CARGO_TOOLS_CI`, `CARGO_TOOLS_NIGHTLY`).
+6. **Tool pin enforcement**: `tools` hard-fails on missing binaries or versions differing from `mk.versions` (`RUST_NIGHTLY`, `TOMBI_VERSION`, `SHELLCHECK_VERSION`, `MODULA_REV`, `MODULA_VERSION`, `CARGO_TOOLS_CI`, `CARGO_TOOLS_NIGHTLY`).
 
 ## Audit Pitfalls
 
@@ -53,4 +53,4 @@ Always set `NO_COLOR=1` (or `CI=1`) when reading output programmatically.
 ### Recording Unavoidable Gate Exceptions
 
 1. Prefer `#[expect(lint, reason = "...")]` over bare `#[allow(...)]`.
-2. Document every workspace-level lint allow, `deny.toml` skip, `.cargo/mutants.toml` exclusion, `// echoes: allow`, or `// refquiem: allow(name)` in `docs/DEBT.md` with owner and removal condition.
+2. Document every workspace-level lint allow, `deny.toml` skip, `.cargo/mutants.toml` exclusion, `// echoes: allow`, `// refquiem: allow(name)`, or `// modula: allow(rule)` in `docs/DEBT.md` with owner and removal condition.
