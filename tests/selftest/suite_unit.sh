@@ -348,6 +348,7 @@ cargo modula --package one" "$calls"
     calls="$(
         cd "$mod_dir"
         load_mk_modules "$root"
+        GITHUB_ACTIONS=false
         require_modula() { :; }
         check_modula_sysroot() { :; }
         # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
@@ -370,6 +371,7 @@ cargo modula --package one --base deadbeef --min-headline 0.5" "$calls"
     calls="$(
         cd "$mod_dir"
         load_mk_modules "$root"
+        GITHUB_ACTIONS=false
         require_modula() { :; }
         check_modula_sysroot() { :; }
         # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
