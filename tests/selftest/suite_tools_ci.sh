@@ -164,6 +164,43 @@ test_refquiem() {
     expect_fail refquiem 'level = "deny"' "weakened .refquiem.toml"
 }
 
+test_modula() {
+    append_lib 'mod a {
+    pub(crate) fn f() -> usize {
+        super::b::g()
+    }
+}
+mod b {
+    pub(crate) fn g() -> usize {
+        super::a::f()
+    }
+}
+/// Runs the cycle fixture.
+#[must_use]
+pub fn cycle_entry() -> usize {
+    a::f()
+}'
+    expect_fail modula "new-cycle" "new cycle between sibling modules"
+
+    append_lib 'mod inner {
+    pub(crate) const fn helper() -> usize {
+        1
+    }
+    pub(crate) const fn call() -> usize {
+        helper()
+    }
+}
+/// Runs the exposure fixture.
+#[must_use]
+pub const fn exposed_entry() -> usize {
+    inner::call()
+}'
+    expect_fail modula "over-exposed" "item more visible than its users need"
+
+    perl -pi -e 's/^over-exposed = "deny"/over-exposed = "warn"/' .modula.toml
+    expect_fail modula 'over-exposed = "deny"' "weakened .modula.toml"
+}
+
 test_semver_wasm_ratchet() {
     perl -pi -e 's/version = "0\.1\.0"/version = "1.0.0"/g' Cargo.toml
     cargo update --workspace --offline --quiet
@@ -216,7 +253,7 @@ broken_intra_doc_links = "deny"
 EOF
     printf '#![doc = include_str!("../README.md")]\n' >"$single_doc/src/lib.rs"
     printf '# single-doc\n' >"$single_doc/README.md"
-    cp mk mk.versions rust-toolchain.toml .tombi.toml .typos.toml .echoes.toml .refquiem.toml deny.toml "$single_doc/"
+    cp mk mk.versions rust-toolchain.toml .tombi.toml .typos.toml .echoes.toml .refquiem.toml .modula.toml deny.toml "$single_doc/"
     cp -R .mk "$single_doc/.mk"
     (cd "$single_doc" || return 1; cargo generate-lockfile --offline --quiet; git init -q; git add -A; git commit -qm "chore: init"; git tag base; printf '\nSee [`nope`].\n' >>README.md)
     expect_fail_cmd "unresolved link" "ci-fast: root README.md broken link not skipped in single-crate repo" \
@@ -235,6 +272,7 @@ run_tools_and_ci_suite() {
     test_doc_and_supply_gates
     test_msrv_and_echoes
     test_refquiem
+    test_modula
     test_semver_wasm_ratchet
     test_tiers_and_boundaries
 }

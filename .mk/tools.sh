@@ -18,7 +18,7 @@ tool_bin() {
     case "$1" in
         *:*) echo "${1#*:}" ;;
         typos-cli) echo typos ;;
-        echoes | refquiem) echo "cargo-$1" ;;
+        echoes | refquiem | modula | cargo-modula) echo "cargo-${1#cargo-}" ;;
         *) echo "$1" ;;
     esac
 }
@@ -68,7 +68,8 @@ refresh_tool_path() {
     local prefix="" dir spec
     for dir in \
         "$(tool_root tombi "$TOMBI_VERSION")/bin" \
-        "$(tool_root shellcheck "$SHELLCHECK_VERSION")/bin"; do
+        "$(tool_root shellcheck "$SHELLCHECK_VERSION")/bin" \
+        "$(tool_root cargo-modula "$MODULA_REV")/bin"; do
         if [ -d "$dir" ]; then prefix="${prefix:+$prefix:}$dir"; fi
     done
     for spec in \
@@ -141,6 +142,35 @@ install_shellcheck() {
     install_github_tarball shellcheck "$SHELLCHECK_VERSION" "$url" "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
 }
 
+# shellcheck disable=SC2154  # MODULA_REV, MODULA_VERSION from mk.versions; _MK_BASE_PATH from mk
+modula_cached() {
+    local dir
+    dir="$(tool_root cargo-modula "$MODULA_REV")/bin"
+    [ -x "$dir/cargo-modula" ] &&
+        PATH="$dir:${CARGO_HOME:-$HOME/.cargo}/bin:$_MK_BASE_PATH" has_version cargo-modula "$MODULA_VERSION"
+}
+
+# shellcheck disable=SC2154  # MODULA_REV, MODULA_VERSION from mk.versions
+require_modula() {
+    modula_cached ||
+        die "cargo-modula $MODULA_VERSION ($MODULA_REV, mk.versions) is required; run ./mk setup"
+}
+
+# shellcheck disable=SC2154  # MODULA_REV, MODULA_VERSION from mk.versions
+install_modula() {
+    if modula_cached; then return; fi
+    local root
+    root="$(tool_root cargo-modula "$MODULA_REV")"
+    mkdir -p "$root"
+    if ! cargo install --git https://github.com/LucaCappelletti94/modula-rs \
+        --rev "$MODULA_REV" --locked --force --root "$root" --no-track cargo-modula; then
+        rm -rf "$root"
+        die "failed to install cargo-modula $MODULA_VERSION ($MODULA_REV)"
+    fi
+    refresh_tool_path
+    require_modula
+}
+
 install_cargo_tools() {
     [ $# -gt 0 ] || return 0
     local spec crate ver tool root
@@ -199,10 +229,12 @@ cmd_setup() {
     install_cargo_tools ${LOCAL_CARGO_TOOLS[@]+"${LOCAL_CARGO_TOOLS[@]}"}
     for t in ${LOCAL_SETUP[@]+"${LOCAL_SETUP[@]}"}; do cargo_make "$t"; done
     rustup toolchain install # from rust-toolchain.toml
+    rustup component add rust-src rust-analyzer
     msrvs="$(meta_py msrv | cut -d' ' -f1)"
     for v in $msrvs; do rustup toolchain install "$v" --profile minimal; done
     install_tombi
     install_shellcheck
+    install_modula
     install_cargo_tools "${CARGO_TOOLS_CI[@]}"
     if [ "$tier" = all ] || [ "$tier" = nightly ]; then
         rustup toolchain install "$RUST_NIGHTLY" --profile minimal --component miri,rust-src
@@ -216,6 +248,7 @@ cmd_tools() {
     local spec
     require tombi "$TOMBI_VERSION"
     require shellcheck "$SHELLCHECK_VERSION"
+    require_modula
     for spec in "${CARGO_TOOLS_CI[@]}" ${LOCAL_CARGO_TOOLS[@]+"${LOCAL_CARGO_TOOLS[@]}"}; do
         require_spec "$spec"
     done

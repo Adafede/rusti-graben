@@ -296,6 +296,66 @@ cmd_refquiem() {
     fi
 }
 
+# shellcheck disable=SC2154  # MODULA_PACKAGES from mk/mk.local
+modula_scope_args() {
+    local pkg
+    if has_pkg_flag "$@"; then return 0; fi
+    if [ "${#MODULA_PACKAGES[@]}" -gt 0 ]; then
+        for pkg in "${MODULA_PACKAGES[@]}"; do
+            printf '%s\n' --package "$pkg"
+        done
+    else
+        printf '%s\n' --workspace
+    fi
+}
+
+check_modula_sysroot() {
+    local sysroot
+    sysroot="$(rustc --print sysroot 2>/dev/null)" || die "could not locate rustc sysroot"
+    [ -d "$sysroot/lib/rustlib/src/rust/library" ] ||
+        die "rust-src component is missing on active toolchain; run ./mk setup"
+}
+
+cmd_modula() {
+    require_modula
+    local key arg explicit=0 base mb
+    local -a scope=()
+    for key in 'new-cycle = "deny"' 'over-exposed = "deny"'; do
+        grep -q "^$key" .modula.toml 2>/dev/null || die ".modula.toml must set '$key'"
+    done
+    check_modula_sysroot
+    while IFS= read -r arg; do [ -n "$arg" ] && scope+=("$arg"); done < <(modula_scope_args "$@")
+    for arg in "$@"; do
+        case "$arg" in
+            --base | --base=* | --min-headline | --min-headline=* | --require-acyclic | --max-overexposed | --max-overexposed=* | --emit-ir | --emit-ir-to | --emit-ir-to=*)
+                explicit=1
+                ;;
+        esac
+    done
+    if [ "$explicit" = 1 ]; then
+        cargo modula ${scope[@]+"${scope[@]}"} "$@"
+        return
+    fi
+    base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
+    mb="$(merge_base "$base")"
+    if [ "$mb" = "$(git rev-parse HEAD)" ] &&
+        git diff --quiet HEAD &&
+        [ -z "$(git ls-files --others --exclude-standard -- '*.rs' 'Cargo.toml' '*/Cargo.toml')" ]; then
+        skip "no Rust changes against $base (run './mk modula-audit' to score the full workspace)"
+    fi
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then set -- --github "$@"; fi
+    cargo modula ${scope[@]+"${scope[@]}"} --base "$mb" "$@"
+}
+
+cmd_modula_audit() {
+    require_modula
+    check_modula_sysroot
+    local arg
+    local -a scope=()
+    while IFS= read -r arg; do [ -n "$arg" ] && scope+=("$arg"); done < <(modula_scope_args "$@")
+    cargo modula ${scope[@]+"${scope[@]}"} "$@"
+}
+
 cmd_semver() {
     need cargo-semver-checks
     local base names p
