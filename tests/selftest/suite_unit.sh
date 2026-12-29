@@ -58,10 +58,12 @@ test_spec_and_alias_helpers() {
         unit_assert_eq "spec_tool plain" "cargo-deny" "$(spec_tool 'cargo-deny@0.21.0')"
         unit_assert_eq "tool_bin typos-cli" "typos" "$(tool_bin typos-cli)"
         unit_assert_eq "tool_bin echoes" "cargo-echoes" "$(tool_bin echoes)"
+        unit_assert_eq "tool_bin modula" "cargo-modula" "$(tool_bin modula)"
         unit_assert_eq "tool_bin zizmor" "zizmor" "$(tool_bin zizmor)"
         unit_assert_eq "tool_bin cargo-deny" "cargo-deny" "$(tool_bin cargo-deny)"
         unit_assert_eq "SKIP_RC" "78" "$SKIP_RC"
         unit_assert_eq "normalize_cmd_alias toml" "tombi" "$(normalize_cmd_alias toml)"
+        unit_assert_eq "normalize_cmd_alias modularity" "modula" "$(normalize_cmd_alias modularity)"
         unit_assert_eq "normalize_cmd_alias hack" "powerset" "$(normalize_cmd_alias hack)"
         unit_assert_eq "normalize_cmd_alias cov" "coverage" "$(normalize_cmd_alias cov)"
     )
@@ -105,7 +107,7 @@ test_cli_surface() {
         unit_assert_contains "help contains $token" "$token" "$help_out"
     done
     list_out="$(unit_run_in_dir "$root" env NO_COLOR=1 ./mk --list)"
-    for token in actions audit bench check check-changed ci ci-core ci-fast ci-nightly ci-nightly-checks ci-release commits cov coverage coverage-baseline deny doc dup duplication echoes echoes-baseline feature-powerset fix fmt hack help lint lints-inherit machete miri msrv mutants mutants-affected mutants-diff mutants-plan outdated powerset ratchet refquiem selftest semver setup shell stale-refs test test-changed test-fast tombi toml tools typos udeps unused-deps wasm watch local:docs_boundary local:runner_tests; do
+    for token in actions audit bench check check-changed ci ci-core ci-fast ci-nightly ci-nightly-checks ci-release commits cov coverage coverage-baseline deny doc dup duplication echoes echoes-baseline feature-powerset fix fmt hack help lint lints-inherit machete miri modula modula-audit modularity msrv mutants mutants-affected mutants-diff mutants-plan outdated powerset ratchet refquiem selftest semver setup shell stale-refs test test-changed test-fast tombi toml tools typos udeps unused-deps wasm watch local:docs_boundary local:runner_tests; do
         unit_assert_contains "--list contains $token" "$token" "$list_out"
     done
     unit_assert_fails_with "unknown task prints usage" "Usage: ./mk {" unit_run_in_dir "$root" env NO_COLOR=1 ./mk unknown-task-xyz
@@ -298,6 +300,118 @@ test_nightly_base() {
     )"
 }
 
+test_modula_per_package() {
+    local root="$1" tmp="$2" calls rc=0 mod_dir sentinel
+    calls="$(
+        load_mk_modules "$root"
+        require_modula() { :; }
+        check_modula_sysroot() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula_audit
+        cargo() { echo "cargo $*"; }
+        MODULA_PACKAGES=(one two)
+        cmd_modula_audit --json
+        cmd_modula_audit -p one
+    )"
+    unit_assert_eq "modula runs per package and translates -p to --package" \
+"modula: one
+cargo modula --package one --json
+modula: two
+cargo modula --package two --json
+cargo modula --package one" "$calls"
+
+    (
+        load_mk_modules "$root"
+        require_modula() { :; }
+        check_modula_sysroot() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula_audit
+        modula_packages_in_scope() { return 1; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula_audit
+        cargo() { echo "unexpected cargo $*"; }
+        cmd_modula_audit >/dev/null 2>&1
+    ) || rc=$?
+    unit_assert_eq "modula-audit propagates package discovery failure" "1" "$rc"
+
+    rc=0
+    (
+        load_mk_modules "$root"
+        require_modula() { :; }
+        check_modula_sysroot() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by run_modula_for_packages
+        modula_packages_in_scope() { :; }
+        cmd_modula_audit >/dev/null 2>&1
+    ) || rc=$?
+    unit_assert_eq "modula-audit fails when package scope is empty" "1" "$rc"
+
+    mod_dir="$tmp/modula-unit"
+    mkdir -p "$mod_dir"
+    printf 'new-cycle = "deny"\nover-exposed = "deny"\n' >"$mod_dir/.modula.toml"
+    calls="$(
+        cd "$mod_dir"
+        load_mk_modules "$root"
+        GITHUB_ACTIONS=false
+        require_modula() { :; }
+        check_modula_sysroot() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        base_ref() { echo origin/main; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        merge_base() { echo deadbeef; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        git_changed_files() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        changed_rust_packages() { echo one; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        cargo() { echo "cargo $*"; }
+        MODULA_PACKAGES=(one two)
+        cmd_modula --min-headline 0.5
+    )"
+    unit_assert_eq "modula keeps computed --base with analysis options" \
+"modula: one
+cargo modula --package one --base deadbeef --min-headline 0.5" "$calls"
+
+    calls="$(
+        cd "$mod_dir"
+        load_mk_modules "$root"
+        GITHUB_ACTIONS=false
+        require_modula() { :; }
+        check_modula_sysroot() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        base_ref() { echo origin/main; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        merge_base() { echo deadbeef; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        git_changed_files() { echo .modula.toml; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        changed_rust_packages() { :; }
+        # shellcheck disable=SC2329  # invoked indirectly by cmd_modula
+        cargo() { echo "cargo $*"; }
+        MODULA_PACKAGES=(one two)
+        cmd_modula
+    )"
+    unit_assert_eq "modula analyzes all scoped packages when .modula.toml changes" \
+"modula: one
+cargo modula --package one --base deadbeef
+modula: two
+cargo modula --package two --base deadbeef" "$calls"
+
+    sentinel="$tmp/mk-tools-modula/cargo-modula/testrev/bin/cargo-modula"
+    mkdir -p "$(dirname "$sentinel")"
+    printf 'existing\n' >"$sentinel"
+    rc=0
+    (
+        load_mk_modules "$root"
+        MK_TOOLS_DIR="$tmp/mk-tools-modula"
+        MODULA_REV="testrev"
+        MODULA_VERSION="9.9.9"
+        # shellcheck disable=SC2329  # invoked indirectly by install_modula
+        modula_cached() { return 1; }
+        # shellcheck disable=SC2329  # invoked indirectly by install_modula
+        cargo() { return 1; }
+        install_modula >/dev/null 2>&1
+    ) || rc=$?
+    unit_assert_eq "install_modula fails cleanly on cargo install failure" "1" "$rc"
+    unit_assert_eq "install_modula preserves existing root on failure" "existing" "$(cat "$sentinel")"
+}
+
 _UNIT_SUITE_SCRIPT="${BASH_SOURCE[0]}"
 _UNIT_TMP=""
 
@@ -314,6 +428,7 @@ _run_unit_suite_body() {
     test_diff_scope "$root" "$_UNIT_TMP"
     test_release_and_msrv_scope "$root" "$_UNIT_TMP"
     test_nightly_base "$root" "$_UNIT_TMP"
+    test_modula_per_package "$root" "$_UNIT_TMP"
 }
 
 run_unit_suite() {

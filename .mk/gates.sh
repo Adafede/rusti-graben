@@ -296,6 +296,116 @@ cmd_refquiem() {
     fi
 }
 
+# shellcheck disable=SC2154  # MODULA_PACKAGES from mk/mk.local
+modula_packages_in_scope() {
+    if [ "${#MODULA_PACKAGES[@]}" -gt 0 ]; then
+        printf '%s\n' "${MODULA_PACKAGES[@]}"
+    else
+        meta_py packages --locked
+    fi
+}
+
+modula_translate_args() {
+    local expect_pkg=0 arg
+    _MK_MODULA_ARGS=()
+    for arg in "$@"; do
+        if [ "$expect_pkg" = 1 ]; then
+            _MK_MODULA_ARGS+=("$arg")
+            expect_pkg=0
+            continue
+        fi
+        case "$arg" in
+            -p)
+                _MK_MODULA_ARGS+=(--package)
+                expect_pkg=1
+                ;;
+            -p=*) _MK_MODULA_ARGS+=("--package=${arg#-p=}") ;;
+            *) _MK_MODULA_ARGS+=("$arg") ;;
+        esac
+    done
+}
+
+run_modula_for_packages() {
+    local pkg count=0 failed=0
+    local -a args=("$@")
+    while IFS= read -r pkg; do
+        [ -n "$pkg" ] || continue
+        count=$((count + 1))
+        echo "modula: $pkg"
+        cargo modula --package "$pkg" "${args[@]}" || failed=1
+    done
+    [ "$count" -gt 0 ] || die "no packages in modula scope"
+    return "$failed"
+}
+
+check_modula_sysroot() {
+    local sysroot
+    sysroot="$(rustc --print sysroot 2>/dev/null)" || die "could not locate rustc sysroot"
+    [ -d "$sysroot/lib/rustlib/src/rust/library" ] ||
+        die "rust-src component is missing on active toolchain; run ./mk setup"
+}
+
+cmd_modula() {
+    require_modula
+    local key arg has_base=0 base mb cfg_changed touched scope_pkgs selected
+    local -a args=() extra=()
+    for key in 'new-cycle = "deny"' 'over-exposed = "deny"'; do
+        grep -q "^$key" .modula.toml 2>/dev/null || die ".modula.toml must set '$key'"
+    done
+    check_modula_sysroot
+    modula_translate_args "$@"
+    args=("${_MK_MODULA_ARGS[@]}")
+    for arg in "${args[@]}"; do
+        case "$arg" in
+            --base | --base=*) has_base=1 ;;
+        esac
+    done
+    if has_pkg_flag "${args[@]}"; then
+        if [ "$has_base" = 0 ]; then
+            base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
+            mb="$(merge_base "$base")"
+            extra=(--base "$mb")
+            if [ "${GITHUB_ACTIONS:-}" = true ]; then extra+=(--github); fi
+        fi
+        cargo modula "${extra[@]}" "${args[@]}"
+        return
+    fi
+    scope_pkgs="$(modula_packages_in_scope)"
+    if [ "$has_base" = 1 ]; then
+        run_modula_for_packages "${args[@]}" <<<"$scope_pkgs"
+        return
+    fi
+    base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
+    mb="$(merge_base "$base")"
+    cfg_changed="$(git_changed_files "$base" -- .modula.toml)"
+    if [ -n "$cfg_changed" ]; then
+        selected="$scope_pkgs"
+    else
+        touched="$(changed_rust_packages "$base")"
+        selected="$(LC_ALL=C comm -12 <(LC_ALL=C sort -u <<<"$touched") <(LC_ALL=C sort -u <<<"$scope_pkgs") | awk 'NF')"
+    fi
+    [ -n "$selected" ] ||
+        skip "no Rust or .modula.toml changes in modula scope against $base (run './mk modula-audit' to score the full workspace)"
+    extra=(--base "$mb")
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then extra+=(--github); fi
+    run_modula_for_packages "${extra[@]}" "${args[@]}" <<<"$selected"
+}
+
+cmd_modula_audit() {
+    require_modula
+    check_modula_sysroot
+    local scope_pkgs
+    local -a args=()
+    modula_translate_args "$@"
+    args=("${_MK_MODULA_ARGS[@]}")
+    if has_pkg_flag "${args[@]}"; then
+        cargo modula "${args[@]}"
+        return
+    fi
+    scope_pkgs="$(modula_packages_in_scope)"
+    run_modula_for_packages "${args[@]}" <<<"$scope_pkgs"
+}
+
 cmd_semver() {
     need cargo-semver-checks
     local base names p

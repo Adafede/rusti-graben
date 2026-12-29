@@ -19,7 +19,7 @@ test_adopt_legacy_files() {
     check "adopt: dry run writes nothing" test "$before" = "$(fingerprint "$legacy")"
     check "adopt: apply succeeds" adopt 0 "$legacy"
     for f in mk mk.versions mk.local .mk/catalog.sh .mk/core.sh .mk/gates.sh .mk/meta.py .mk/mutants.sh .mk/mutants_plan.sh .mk/nightly.sh .mk/tier.sh .mk/tools.sh \
-        deny.toml .echoes.toml .refquiem.toml .config/nextest.toml bacon.toml .editorconfig .vscode/settings.json \
+        deny.toml .echoes.toml .refquiem.toml .modula.toml .config/nextest.toml bacon.toml .editorconfig .vscode/settings.json \
         CLAUDE.md docs/DEBT.md .github/PULL_REQUEST_TEMPLATE.md .github/workflows/ci.yml .github/actions/setup/action.yml .github/dependabot.yml; do
         check "adopt: copies $f" test -f "$legacy/$f"
     done

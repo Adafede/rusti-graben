@@ -26,5 +26,5 @@ metadata:
 ## Commands & Gates
 - **Edit loop**: `./mk check [-p <crate>]` | `./mk check-changed` | `./mk fix` | `./mk test-fast [-p <crate>]` | `./mk test-changed` | `./mk watch`
 - **Mutant loop**: `./mk mutants-diff -f <file>` → `./mk mutants-diff --iterate` | `./mk mutants-affected [base]` | `./mk mutants-plan [--mode diff|affected|full]`
-- **Pre-push & CI**: `./mk ci-fast` | `./mk ci-core` | `./mk ci` (full non-iterated `mutants-diff`, `tools`, `actions`, `shell`, `commits`, `ratchet`, `fmt`, `tombi`, `typos`, `lint`, `lints-inherit`, `test`, `doc`, `deny`, `audit`, `machete`, `msrv`, `echoes`, `refquiem`, `semver`, `wasm`; see `docs/GATES.md`)
-- **Nightly & setup**: `./mk setup [ci|nightly|all]` | `./mk ci-nightly-checks` | `./mk ci-nightly` | `./mk ci-release` | `./mk coverage-baseline` | `./mk echoes-baseline` | `./mk selftest`
+- **Pre-push & CI**: `./mk ci-fast` | `./mk ci-core` | `./mk ci` (full non-iterated `mutants-diff`, `tools`, `actions`, `shell`, `commits`, `ratchet`, `fmt`, `tombi`, `typos`, `lint`, `lints-inherit`, `test`, `doc`, `deny`, `audit`, `machete`, `msrv`, `echoes`, `refquiem`, `modula`, `semver`, `wasm`; see `docs/GATES.md`)
+- **Nightly & setup**: `./mk setup [ci|nightly|all]` | `./mk modula-audit` | `./mk ci-nightly-checks` | `./mk ci-nightly` | `./mk ci-release` | `./mk coverage-baseline` | `./mk echoes-baseline` | `./mk selftest`

@@ -154,7 +154,7 @@ docs_or_meta_only_diff() {
 
 is_rust_compile_gate() {
     case "$1" in
-        fmt | lint | lints-inherit | test | test-fast | doc | deny | machete | msrv | echoes | semver | wasm | mutants-diff | mutants-affected)
+        fmt | lint | lints-inherit | test | test-fast | doc | deny | machete | msrv | echoes | modula | semver | wasm | mutants-diff | mutants-affected)
             return 0
             ;;
         *)

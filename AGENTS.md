@@ -38,6 +38,7 @@
 ./mk test-changed              # Unit + integration tests scoped to affected packages
 ./mk test                      # Full test suite (cargo-nextest + doctests + README examples)
 ./mk watch                     # Continuous feedback via bacon / cargo-watch
+./mk modula-audit              # Full-workspace modularity score, cycles, leaks & over-exposure
 ./mk mutants-diff              # Mutation testing on touched crates in branch diff
 ./mk mutants-affected [base]   # Mutation testing on affected packages + reverse-dependents
 ./mk mutants-plan              # Single-line JSON mutant/shard plan (--mode diff|affected|full)
@@ -65,7 +66,7 @@ Set `NO_COLOR=1` or `CI=1` for plain, uncolored output.
   - No `unsafe` (`unsafe_code = "forbid"`).
   - No `unwrap()`, `expect()`, `panic!()`, `todo!()`, or `dbg!()` outside tests.
   - No bare `#[allow(...)]`; use `#[expect(lint, reason = "...")]` so the attribute fails once obsolete.
-  - Record persistent exceptions in [`docs/DEBT.md`](./docs/DEBT.md) alongside inline markers (`// echoes: allow`, `// refquiem: allow(name)`, `.cargo/mutants.toml` comment, or `deny.toml` `skip` reason).
+  - Record persistent exceptions in [`docs/DEBT.md`](./docs/DEBT.md) alongside inline markers (`// echoes: allow`, `// refquiem: allow(name)`, `// modula: allow(rule)`, `.cargo/mutants.toml` comment, or `deny.toml` `skip` reason).
 - **Deterministic tests**: No live network calls, wall-clock dependence, or unseeded randomness in unit/integration tests.
 - **Human docs boundary**: Never link agent files (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `.agents/`) from human-facing docs (`README.md`, `docs/`, `CONTRIBUTING.md`, `.github/`); see [`docs/GATES.md`](./docs/GATES.md) and [`docs/ADOPTING.md`](./docs/ADOPTING.md).
 - Template-only playbook, architecture invariants, and audit pitfalls: [`.agents/PLAYBOOK.md`](./.agents/PLAYBOOK.md).
