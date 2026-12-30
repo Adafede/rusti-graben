@@ -25,6 +25,8 @@
 #
 # Ratchet: may only go up (./mk ratchet). Set with ./mk coverage-baseline.
 COVERAGE_FAIL_UNDER_LINES="100"
+# Ratchet: max tracked .rs file lines (0 = disabled; may only tighten once positive).
+MAX_RUST_FILE_LINES=800
 
 # Template-only gate (stripped by scripts/adopt.sh with the ratchet block above):
 # human-facing docs, templates, workflows, and sample crates must never reference agent files.
