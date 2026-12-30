@@ -6,8 +6,8 @@
 # LOCAL_NIGHTLY_GATES=(task ...)  task_<name>() or cargo-make tasks added to ./mk ci-nightly
 # LOCAL_OVERRIDES=(gate=task ...) standard gates run as this repository's own task
 #                                 (`gate` alone: same name); say why next to each one
-# LOCAL_SETUP=(task ...)          task_<name>() or cargo-make tasks ./mk setup runs in every tier, CI included,
-#                                 for installs LOCAL_CARGO_TOOLS cannot express
+# LOCAL_SETUP=(task ...)          tasks ./mk setup runs (shell task_* functions run in all non-idle tiers;
+#                                 cargo-make tasks run in ci/all)
 # LOCAL_CARGO_TOOLS=(crate@x.y.z) extra tools, installed and version-checked like mk.versions
 #                                 (`crate@x.y.z:binary` when the binary has another name)
 # LOCAL_SYSTEM_PACKAGES=(pkg ...) apt packages ./mk setup installs on CI (Linux runners)
