@@ -103,11 +103,11 @@ test_budget_and_kv_helpers() {
 test_cli_surface() {
     local root="$1" help_out list_out toml_out bin_out token
     help_out="$(unit_run_in_dir "$root" env NO_COLOR=1 ./mk help)"
-    for token in "Usage: ./mk" "check-changed" "test-changed" "ci-fast" "ci-core" "mutants-plan" "coverage-baseline" "echoes-baseline" "unused-deps"; do
+    for token in "Usage: ./mk" "check-changed" "test-changed" "ci-fast" "ci-core" "mutants-plan" "coverage-uncovered" "coverage-baseline" "echoes-baseline" "unused-deps"; do
         unit_assert_contains "help contains $token" "$token" "$help_out"
     done
     list_out="$(unit_run_in_dir "$root" env NO_COLOR=1 ./mk --list)"
-    for token in actions audit bench check check-changed ci ci-core ci-fast ci-nightly ci-nightly-checks ci-release commits cov coverage coverage-baseline deny doc dup duplication echoes echoes-baseline feature-powerset fix fmt hack help lint lints-inherit machete miri modula modula-audit modularity msrv mutants mutants-affected mutants-diff mutants-plan outdated powerset ratchet refquiem selftest semver setup shell stale-refs test test-changed test-fast tombi toml tools typos udeps unused-deps wasm watch local:docs_boundary local:runner_tests; do
+    for token in actions audit bench check check-changed ci ci-core ci-fast ci-nightly ci-nightly-checks ci-release commits cov coverage coverage-baseline coverage-uncovered deny doc dup duplication echoes echoes-baseline feature-powerset file-sizes fix fmt hack help large-files lint lints-inherit machete miri modula modula-audit modularity msrv mutants mutants-affected mutants-diff mutants-plan outdated powerset ratchet refquiem selftest semver setup shell stale-refs test test-changed test-fast tombi toml tools typos udeps unused-deps wasm watch local:docs_boundary local:runner_tests; do
         unit_assert_contains "--list contains $token" "$token" "$list_out"
     done
     unit_assert_fails_with "unknown task prints usage" "Usage: ./mk {" unit_run_in_dir "$root" env NO_COLOR=1 ./mk unknown-task-xyz
@@ -412,6 +412,42 @@ cargo modula --package two --base deadbeef" "$calls"
     unit_assert_eq "install_modula preserves existing root on failure" "existing" "$(cat "$sentinel")"
 }
 
+test_new_hygiene_gates() {
+    local root="$1" repo="$2/new-gates" cov_json="$2/cov.json" cov_out msg_file="$2/ai-msg"
+    unit_make_repo "$root" "$repo"
+    printf 'MAX_RUST_FILE_LINES=5\n' >>"$repo/mk.local"
+    unit_commit "$repo" "chore: enable file-size limit"
+    printf 'pub fn a() {}\npub fn b() {}\npub fn c() {}\npub fn d() {}\npub fn e() {}\npub fn f() {}\n' >>"$repo/crates/one/src/lib.rs"
+    unit_assert_fails_with "file-sizes rejects oversized .rs file" "oversized Rust file" unit_mk "$repo" file-sizes
+    git -C "$repo" checkout -q -- crates/one/src/lib.rs
+    sed -i.bak 's/MAX_RUST_FILE_LINES=5/MAX_RUST_FILE_LINES=10/' "$repo/mk.local" && rm -f "$repo/mk.local.bak"
+    unit_assert_fails_with "ratchet rejects raised MAX_RUST_FILE_LINES" "MAX_RUST_FILE_LINES weakened" unit_mk "$repo" ratchet
+    git -C "$repo" checkout -q -- mk.local
+
+    # large-files rejects >1024 KiB non-LFS file, skips LFS-tracked file
+    dd if=/dev/zero of="$repo/blob.bin" bs=1024 count=1030 2>/dev/null
+    unit_assert_fails_with "large-files rejects oversized non-LFS file" "oversized non-LFS file" unit_mk "$repo" large-files
+    printf 'blob.bin filter=lfs diff=lfs merge=lfs -text\n' >"$repo/.gitattributes"
+    unit_mk "$repo" large-files >/dev/null
+    rm -f "$repo/blob.bin" "$repo/.gitattributes"
+
+    # commits rejects placeholder author and AI Co-Authored-By trailer
+    printf 'feat: ok\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n' >"$msg_file"
+    unit_assert_fails_with "commits rejects AI trailer in msg file" "AI Co-Authored-By trailer" unit_mk "$repo" commits "$msg_file"
+    env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL \
+        git -C "$repo" -c user.name='--get' -c user.email='x@invalid' -c commit.gpgsign=false commit -q --allow-empty -m "chore: bad author"
+    unit_assert_fails_with "commits rejects bogus author" "disallowed commit author '--get'" unit_mk "$repo" commits
+    git -C "$repo" reset -q --hard base
+
+    # coverage-uncovered formats compact line ranges
+    cat >"$cov_json" <<'EOF'
+{"data":[{"totals":{"lines":{"percent":75.0,"covered":6,"count":8}},"files":[{"filename":"src/demo.rs","segments":[[1,1,1,true,true,false],[4,1,0,true,true,false],[6,1,1,true,true,false]]}]}]}
+EOF
+    cov_out="$(load_mk_modules "$root"; format_llvm_cov_uncovered "$cov_json")"
+    unit_assert_contains "coverage-uncovered prints TOTAL" "TOTAL line coverage: 75.00% (6/8)" "$cov_out"
+    unit_assert_contains "coverage-uncovered prints merged range" "src/demo.rs (2 missed): 4-5" "$cov_out"
+}
+
 _UNIT_SUITE_SCRIPT="${BASH_SOURCE[0]}"
 _UNIT_TMP=""
 
@@ -429,6 +465,7 @@ _run_unit_suite_body() {
     test_release_and_msrv_scope "$root" "$_UNIT_TMP"
     test_nightly_base "$root" "$_UNIT_TMP"
     test_modula_per_package "$root" "$_UNIT_TMP"
+    test_new_hygiene_gates "$root" "$_UNIT_TMP"
 }
 
 run_unit_suite() {
