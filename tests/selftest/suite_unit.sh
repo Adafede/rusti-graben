@@ -455,9 +455,11 @@ test_setup_tiers() {
         CARGO_TOOLS_CI=(cargo-mutants@27.1.0 cargo-nextest@0.9.154 cargo-hack@0.6.48 cargo-audit@0.23.0 typos-cli@1.53.0)
         CARGO_TOOLS_NIGHTLY=(cargo-llvm-cov@0.9.4 cargo-outdated@0.20.0)
         LOCAL_CARGO_TOOLS=()
-        LOCAL_SETUP=()
+        LOCAL_SETUP=(generate_lockfile install_panache)
         LOCAL_NIGHTLY_GATES=()
         RUST_NIGHTLY="nightly-test"
+        # shellcheck disable=SC2329  # invoked indirectly by run_local_setup_shell_tasks
+        task_generate_lockfile() { echo "local_setup: generate_lockfile"; }
         install_system_packages() { echo "syspkgs"; }
         install_cargo_tools() { echo "cargo_tools: $*"; }
         install_tombi() { echo "tombi"; }
@@ -476,14 +478,17 @@ test_setup_tiers() {
     )"
     unit_assert_eq "setup tiers install only minimal required tools" \
 "=== mutants-plan ===
+local_setup: generate_lockfile
 cargo_tools: cargo-mutants@27.1.0
 === mutants ===
 syspkgs
 rustup: toolchain install
+local_setup: generate_lockfile
 cargo_tools: cargo-mutants@27.1.0 cargo-nextest@0.9.154
 === nightly ===
 syspkgs
 rustup: toolchain install
+local_setup: generate_lockfile
 rustup: toolchain install nightly-test --profile minimal --component miri,rust-src
 rustup: component add llvm-tools
 cargo_tools: cargo-nextest@0.9.154 cargo-hack@0.6.48 cargo-audit@0.23.0 cargo-mutants@27.1.0 cargo-llvm-cov@0.9.4 cargo-outdated@0.20.0" "$calls"
