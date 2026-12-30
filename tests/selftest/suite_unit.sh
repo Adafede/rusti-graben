@@ -448,6 +448,50 @@ EOF
     unit_assert_contains "coverage-uncovered prints merged range" "src/demo.rs (2 missed): 4-5" "$cov_out"
 }
 
+test_setup_tiers() {
+    local root="$1" calls
+    calls="$(
+        load_mk_modules "$root"
+        CARGO_TOOLS_CI=(cargo-mutants@27.1.0 cargo-nextest@0.9.154 cargo-hack@0.6.48 cargo-audit@0.23.0 typos-cli@1.53.0)
+        CARGO_TOOLS_NIGHTLY=(cargo-llvm-cov@0.9.4 cargo-outdated@0.20.0)
+        LOCAL_CARGO_TOOLS=()
+        LOCAL_SETUP=()
+        LOCAL_NIGHTLY_GATES=()
+        RUST_NIGHTLY="nightly-test"
+        install_system_packages() { echo "syspkgs"; }
+        install_cargo_tools() { echo "cargo_tools: $*"; }
+        install_tombi() { echo "tombi"; }
+        install_shellcheck() { echo "shellcheck"; }
+        install_modula() { echo "modula"; }
+        rustup() { echo "rustup: $*"; }
+        cargo_make() { echo "cargo_make: $*"; }
+        meta_py() { echo "1.100.0 pkg"; }
+        idle_scheduled_nightly() { return 1; }
+        echo "=== mutants-plan ==="
+        cmd_setup mutants-plan
+        echo "=== mutants ==="
+        cmd_setup mutants
+        echo "=== nightly ==="
+        cmd_setup nightly
+    )"
+    unit_assert_eq "setup tiers install only minimal required tools" \
+"=== mutants-plan ===
+cargo_tools: cargo-mutants@27.1.0
+=== mutants ===
+syspkgs
+rustup: toolchain install
+cargo_tools: cargo-mutants@27.1.0 cargo-nextest@0.9.154
+=== nightly ===
+syspkgs
+rustup: toolchain install
+rustup: toolchain install nightly-test --profile minimal --component miri,rust-src
+rustup: component add llvm-tools
+cargo_tools: cargo-nextest@0.9.154 cargo-hack@0.6.48 cargo-audit@0.23.0 cargo-mutants@27.1.0 cargo-llvm-cov@0.9.4 cargo-outdated@0.20.0" "$calls"
+    # shellcheck disable=SC2329  # invoked indirectly via unit_assert_fails_with
+    _run_setup_bogus() { load_mk_modules "$root"; cmd_setup bogus; }
+    unit_assert_fails_with "setup rejects unknown tier" "unknown setup tier 'bogus'" _run_setup_bogus
+}
+
 _UNIT_SUITE_SCRIPT="${BASH_SOURCE[0]}"
 _UNIT_TMP=""
 
@@ -466,6 +510,7 @@ _run_unit_suite_body() {
     test_nightly_base "$root" "$_UNIT_TMP"
     test_modula_per_package "$root" "$_UNIT_TMP"
     test_new_hygiene_gates "$root" "$_UNIT_TMP"
+    test_setup_tiers "$root"
 }
 
 run_unit_suite() {

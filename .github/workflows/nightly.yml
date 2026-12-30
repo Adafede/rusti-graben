@@ -57,7 +57,8 @@ jobs:
       - name: Setup
         uses: $/.github/actions/setup
         with:
-          tier: ci
+          tier: mutants-plan
+          rust-cache: "false"
           save-cache: "false"
 
       - name: Compute nightly mutant shards
@@ -122,7 +123,7 @@ jobs:
       - name: Setup
         uses: $/.github/actions/setup
         with:
-          tier: ci
+          tier: mutants
           save-cache: "false"
 
       - name: Run nightly mutation shard
