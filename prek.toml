@@ -15,6 +15,7 @@ hooks = [
   { id = "shell", name = "./mk shell", language = "system", entry = "./mk shell", pass_filenames = false, always_run = true, stages = ["pre-commit"] },
   { id = "typos", name = "./mk typos", language = "system", entry = "./mk typos", pass_filenames = false, always_run = true, stages = ["pre-commit"] },
   { id = "lint", name = "./mk lint", language = "system", entry = "./mk lint", pass_filenames = false, always_run = true, stages = ["pre-commit"] },
+  { id = "large-files", name = "./mk large-files", language = "system", entry = "./mk large-files --staged", pass_filenames = false, always_run = true, stages = ["pre-commit"] },
   { id = "commits", name = "./mk commits", language = "system", entry = "./mk commits", stages = ["commit-msg"] },
   { id = "ci-fast", name = "./mk ci-fast", language = "system", entry = "./mk ci-fast", pass_filenames = false, always_run = true, stages = ["pre-push"] },
 ]
