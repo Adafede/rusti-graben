@@ -30,6 +30,7 @@ it to update a repository). Everything specific to a repository lives in
 | `MODULA_PACKAGES` | the crates `./mk modula` and `./mk modula-audit` analyze, when not the whole workspace |
 | `COVERAGE_FAIL_UNDER_LINES` | the coverage floor (`./mk coverage-baseline`; the `ratchet` gate keeps it from dropping) |
 | `ECHOES_MAX_APPROXIMATE`, `ECHOES_MAX_REUSE` | legacy echoes counts (`./mk echoes-baseline`; the `ratchet` gate keeps them from rising) |
+| `MAX_RUST_FILE_LINES`, `MAX_TRACKED_FILE_KB` | limits of the `file-sizes` (default `0`, off) and `large-files` (default `1024`) gates |
 
 A repository with a `Makefile.toml` keeps its cargo-make tasks: any `./mk` name the
 standard runner does not know runs that task (`./mk web-dev`), always with
