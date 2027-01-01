@@ -14,7 +14,7 @@ the gate fails for that reason (template CI, every PR).
 | tools | `mk.versions` | Local/CI tool drift | Pinned version changed |
 | actions | zizmor (offline), `.github/` | Unpinned actions, credential leaks, injection in workflows and the shared setup action | Action pinned to a tag |
 | shell | shellcheck | Quoting, word-splitting and portability bugs in `mk` and every tracked script | Unquoted `$1` |
-| commits | `./mk` (Conventional Commits regex) | Commit subjects on the branch or in `commit-msg` that break the convention (changelogs, release tooling); AI co-author trailers; placeholder authors | `Update the library` |
+| commits | `./mk` (Conventional Commits regex) | Commit subjects on the branch or in `commit-msg` that break the convention (changelogs, release tooling); known AI co-author trailers and placeholder authors | `Update the library` |
 | ratchet | `./mk` vs. the base branch | A lowered `COVERAGE_FAIL_UNDER_LINES`, a raised `ECHOES_MAX_*`, a loosened `MAX_RUST_FILE_LINES`, an added `= "allow"` lint line in `Cargo.toml` | Floor lowered to 1; echoes maximum raised; new lint allow in `Cargo.toml` |
 | file-sizes | `./mk`, tracked `.rs` files | Rust files longer than `MAX_RUST_FILE_LINES` in `mk.local` (skips at the default `0`) | `.rs` file over the limit |
 | large-files | `./mk` vs. the base branch | Changed files larger than `MAX_TRACKED_FILE_KB` (default `1024`, `0` disables) that are not in Git LFS | 1 MiB+ file outside LFS |

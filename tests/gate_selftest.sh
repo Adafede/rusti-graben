@@ -10,6 +10,11 @@ trap 'rm -rf "$WORK" "$OUTSIDE"' EXIT
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$SRC/target}/selftest"
 export GIT_AUTHOR_NAME=selftest GIT_AUTHOR_EMAIL=selftest@invalid
 export GIT_COMMITTER_NAME=selftest GIT_COMMITTER_EMAIL=selftest@invalid
+# Scratch commits and tags must not depend on the user's signing setup.
+n="${GIT_CONFIG_COUNT:-0}"
+export "GIT_CONFIG_KEY_$n=commit.gpgsign" "GIT_CONFIG_VALUE_$n=false"
+export "GIT_CONFIG_KEY_$((n + 1))=tag.gpgsign" "GIT_CONFIG_VALUE_$((n + 1))=false"
+export GIT_CONFIG_COUNT=$((n + 2))
 
 git -C "$SRC" ls-files -co --exclude-standard -z | (cd "$SRC" && xargs -0 tar cf -) | tar xf - -C "$WORK"
 cd "$WORK"

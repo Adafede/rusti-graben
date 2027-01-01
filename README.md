@@ -48,8 +48,8 @@ Re-run `scripts/adopt.sh` at any time to sync the standard runner (`mk`, `mk.ver
 | `tools` | Blocking (`./mk ci`) | `mk.versions` | Exact pinned tool version verification |
 | `actions` | Blocking (`./mk ci`) | zizmor | SHA-pinned Actions & workflow security audit |
 | `shell` | Blocking (`./mk ci`) | shellcheck | Shell script lint (`--severity=style`) |
-| `commits` | Blocking (`./mk ci`) | `./mk` regex | Conventional Commits on branch / `commit-msg` |
-| `ratchet` | Blocking (`./mk ci`) | `./mk` vs. base branch | Rejects lowered coverage floor, raised echoes max, or new `Cargo.toml` lint allows |
+| `commits` | Blocking (`./mk ci`) | `./mk` regex | Conventional Commits on branch / `commit-msg`; rejects known AI co-author trailers and placeholder authors |
+| `ratchet` | Blocking (`./mk ci`) | `./mk` vs. base branch | Rejects lowered coverage floor, raised echoes max, loosened `MAX_RUST_FILE_LINES`, or new `Cargo.toml` lint allows |
 | `file-sizes` | Blocking (`./mk ci`) | `./mk` | Rejects `.rs` files over `MAX_RUST_FILE_LINES` (opt-in via `mk.local`) |
 | `large-files` | Blocking (`./mk ci`) | `./mk` vs. base branch | Rejects changed non-LFS files over `MAX_TRACKED_FILE_KB` (default 1024) |
 | `fmt` | Blocking (`./mk ci`) | rustfmt | Rust formatting check |
