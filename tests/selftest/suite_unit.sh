@@ -158,7 +158,7 @@ test_ratchet_and_adopt_cli() {
         GIT_AUTHOR_NAME=selftest GIT_AUTHOR_EMAIL=selftest@invalid \
             GIT_COMMITTER_NAME=selftest GIT_COMMITTER_EMAIL=selftest@invalid \
             git -c commit.gpgsign=false commit -qm base
-        git tag base
+        git -c tag.gpgsign=false tag base
     )
     unit_assert_eq "mutants-plan diff clean" '{"mode":"diff","mutants":0,"shards":0,"packages":[]}' \
         "$(unit_run_in_dir "$adopt_dir" env NO_COLOR=1 MK_BASE=base ./mk mutants-plan --mode diff)"
@@ -192,7 +192,7 @@ unit_make_repo() {
 unit_commit() {
     git -C "$1" add -A
     git -C "$1" -c user.name=selftest -c user.email=selftest@invalid -c commit.gpgsign=false commit -qm "$2"
-    git -C "$1" tag -f base >/dev/null
+    git -C "$1" -c tag.gpgsign=false tag -f base >/dev/null
 }
 
 unit_mk() { (cd "$1" && shift && env NO_COLOR=1 MK_BASE="${UNIT_BASE:-base}" ./mk "$@"); }
@@ -260,7 +260,7 @@ test_diff_scope() {
 test_release_and_msrv_scope() {
     local root="$1" repo="$2/release" t calls
     unit_make_repo "$root" "$repo"
-    for t in v1.0.0-rc.1 v1.0.0 vendor-1; do git -C "$repo" tag "$t"; done
+    for t in v1.0.0-rc.1 v1.0.0 vendor-1; do git -C "$repo" -c tag.gpgsign=false tag "$t"; done
     sed -i.bak 's/^version = .*/version = "0.3.0"/; s/^rust-version = .*/rust-version = "1.90"/' "$repo/crates/two/Cargo.toml"
     rm "$repo/crates/two/Cargo.toml.bak"
     (cd "$repo" && cargo update --workspace --offline --quiet)

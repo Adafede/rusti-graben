@@ -50,6 +50,8 @@ Re-run `scripts/adopt.sh` at any time to sync the standard runner (`mk`, `mk.ver
 | `shell` | Blocking (`./mk ci`) | shellcheck | Shell script lint (`--severity=style`) |
 | `commits` | Blocking (`./mk ci`) | `./mk` regex | Conventional Commits on branch / `commit-msg` |
 | `ratchet` | Blocking (`./mk ci`) | `./mk` vs. base branch | Rejects lowered coverage floor, raised echoes max, or new `Cargo.toml` lint allows |
+| `file-sizes` | Blocking (`./mk ci`) | `./mk` | Rejects `.rs` files over `MAX_RUST_FILE_LINES` (opt-in via `mk.local`) |
+| `large-files` | Blocking (`./mk ci`) | `./mk` vs. base branch | Rejects changed non-LFS files over `MAX_TRACKED_FILE_KB` (default 1024) |
 | `fmt` | Blocking (`./mk ci`) | rustfmt | Rust formatting check |
 | `tombi` (`toml`) | Blocking (`./mk ci`) | tombi | TOML formatting + schema lint |
 | `typos` | Blocking (`./mk ci`) | typos-cli | Source & documentation spell check |
@@ -73,6 +75,7 @@ Re-run `scripts/adopt.sh` at any time to sync the standard runner (`mk`, `mk.ver
 | `ci-nightly-checks` | Nightly CI job | coverage, powerset, miri, outdated | Runs nightly sweeps in parallel with `mutants-plan` |
 | `mutants` | Nightly (`./mk ci-nightly`) | cargo-mutants | Bounded full-workspace mutation testing |
 | `coverage` (`cov`) | Nightly (`./mk ci-nightly`) | `cargo llvm-cov nextest` | Line coverage ≥ `COVERAGE_FAIL_UNDER_LINES` |
+| `coverage-uncovered` | On-demand | `cargo llvm-cov` | Prints uncovered line ranges, optionally for one file |
 | `powerset` (`feature-powerset`, `hack`) | Nightly (`./mk ci-nightly`) | cargo-hack | `--feature-powerset --no-dev-deps check` |
 | `miri` | Nightly (`./mk ci-nightly`) | cargo miri | Undefined behavior detection in tests |
 | `outdated` | Nightly (`./mk ci-nightly`) | cargo-outdated | Root dependency freshness |
